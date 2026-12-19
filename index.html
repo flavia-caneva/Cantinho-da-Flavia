@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="1.0">
+<meta name="app-version" content="1.1">
 <meta name="theme-color" content="#a855f7">
 <title>Cantinho da Flávia</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -22,41 +22,52 @@ input,select,textarea{width:100%;padding:10px 12px;margin:5px 0;border:1px solid
 textarea{min-height:70px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
 .mu{color:var(--suave);font-size:.92rem}.item{border-top:1px solid #fae8ff;padding:10px 0}.item:first-of-type{border-top:0}
 .item b{font-size:1.02rem}.tag{display:inline-block;background:#fae8ff;color:var(--lilas2);border-radius:999px;padding:2px 10px;font-size:.8rem;margin-left:6px}
-nav{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.96);border-top:1px solid var(--borda);display:flex;justify-content:space-around;padding:6px 2px calc(6px + env(safe-area-inset-bottom));z-index:10}
-nav button{background:none;color:var(--suave);font-size:.72rem;padding:6px 4px;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:2px}
-nav button .ic{font-size:1.25rem}nav button.on{color:var(--lilas2);background:#fae8ff;font-weight:700}
 #avisoOffline{display:none;background:#fef3c7;color:#92400e;text-align:center;padding:10px 14px;margin:10px 14px 0;border-radius:14px;max-width:652px;margin-left:auto;margin-right:auto}
 .big{font-size:2rem;font-weight:800;color:var(--rosa)}.pinyin{font-size:1.5rem;font-weight:700;color:var(--lilas2)}
 .feito{opacity:.55;text-decoration:line-through}.vazio{text-align:center;color:var(--suave);padding:14px 6px}
 .contador{font-size:2.2rem;font-weight:800;color:var(--lilas2);text-align:center}
+#fab{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:50%;font-size:1.7rem;line-height:1;z-index:30;box-shadow:0 6px 18px rgba(126,34,206,.35);padding:0}
+#veu{position:fixed;inset:0;background:rgba(59,7,100,.45);z-index:40;display:none}
+#gaveta{position:fixed;top:0;right:0;bottom:0;width:min(320px,86vw);background:#fff;z-index:41;transform:translateX(105%);transition:transform .25s ease;box-shadow:-6px 0 24px rgba(126,34,206,.25);padding:20px 16px calc(20px + env(safe-area-inset-bottom));overflow-y:auto}
+#gaveta.aberta{transform:none}
+#gaveta h2{margin:0 0 4px;color:var(--lilas2);font-size:1.25rem}
+#gaveta .itemMenu{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;color:var(--texto);border-radius:14px;padding:13px 12px;font-size:1.05rem}
+#gaveta .itemMenu .ic{font-size:1.35rem}
+#gaveta .itemMenu.on{background:#fae8ff;color:var(--lilas2);font-weight:700}
+#gaveta .fechar{position:absolute;top:14px;right:14px;background:#fae8ff;color:var(--lilas2);width:38px;height:38px;border-radius:50%;padding:0;font-size:1.1rem}
+img.print{width:100%;border-radius:14px;margin:8px 0;border:1px solid var(--borda)}
+.saldo{font-size:2rem;font-weight:800;color:var(--rosa);text-align:center}
 </style>
 </head>
 <body>
-<header><h1>🌸 Cantinho da Flávia</h1><p>crochê, receitas, compras, cachorro e surpresas</p></header>
+<header><h1>🌸 Cantinho da Flávia</h1><p>crochê, receitas, compras, cachorro, dinheiro e guardados</p></header>
 <div id="avisoOffline">📴 Sem internet agora — tá tudo bem! Suas coisas ficam salvas no aparelho e sincronizam sozinhas quando a conexão voltar.</div>
 <main id="app"></main>
-<nav id="nav"></nav>
+<button id="fab" aria-label="Abrir menu" onclick="abrirGaveta()">⋯</button><div id="veu" onclick="fecharGaveta()"></div><aside id="gaveta"></aside>
 <script>
 var KEY='cantinho-da-flavia-v1',PEND='cantinho-pendente';
-var S={gratidao:{},projetos:[],receitasCroche:[],fios:[],receitas:[],compras:[],cachorroNome:'',cachorro:[],diario:[],doramas:[],livros:[]};
+var S={projetos:[],receitasCroche:[],fios:[],receitas:[],compras:[],cachorroNome:'',cachorro:[],guardados:[],contas:[],entradas:[]};
 try{var salvo=JSON.parse(localStorage.getItem(KEY)||'null');if(salvo)S=Object.assign(S,salvo)}catch(e){}
-var tab='inicio',buscaReceita='',catReceita='Todas';
-var ABAS=[['inicio','🏠','Início'],['croche','🧶','Crochê'],['receitas','🍰','Receitas'],['compras','🛒','Compras'],['cachorro','🐶','Cachorro'],['surpresa','🎁','Surpresa']];
-var DORAMAS_SUGERIDOS=['O Jogo da Morte','100 Dias de Mentiras','My Dearest','Luz em Dias de Chuva','Mr. Sunshine','Alquimia das Almas','A jóia sagrada'];
+var tab='inicio',buscaReceita='',catReceita='Todas',buscaGuardado='',tagGuardado='Todas',printPendente='';
+var ABAS=[['inicio','🏠','Início'],['croche','🧶','Crochê'],['receitas','🍰','Receitas'],['compras','🛒','Compras'],['cachorro','🐶','Cachorro'],['guardados','🔖','Guardei pra mim'],['dinheiro','💰','Dinheiro do mês']];
+var TAGS=['Receita','Exercício','Mandarim','Canal pra visitar','Outro'];
 function $(s){return document.querySelector(s)}
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function hoje(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function fmtData(iso){if(!iso)return'';var p=iso.split('-');return p[2]+'/'+p[1]+'/'+p[0]}
-function save(){localStorage.setItem(KEY,JSON.stringify(S));if(navigator.onLine&&window.fbSave)window.fbSave(S);else localStorage.setItem(PEND,'1')}
-function go(t){tab=t;render();window.scrollTo(0,0)}
+function estadoNuvem(){var c=JSON.parse(JSON.stringify(S));(c.guardados||[]).forEach(function(g){delete g.img});return c}
+function save(){localStorage.setItem(KEY,JSON.stringify(S));if(navigator.onLine&&window.fbSave)window.fbSave(estadoNuvem());else localStorage.setItem(PEND,'1')}
+function go(t){tab=t;fecharGaveta();render();window.scrollTo(0,0)}
+function abrirGaveta(){$('#veu').style.display='block';$('#gaveta').classList.add('aberta')}
+function fecharGaveta(){var v=$('#veu'),g=$('#gaveta');if(v)v.style.display='none';if(g)g.classList.remove('aberta')}
 function vazio(msg){return '<div class="vazio">'+msg+'</div>'}
-function renderNav(){$('#nav').innerHTML=ABAS.map(function(a){return '<button class="'+(tab===a[0]?'on':'')+'" onclick="go(\''+a[0]+'\')"><span class="ic">'+a[1]+'</span>'+a[2]+'</button>'}).join('')}
+function renderNav(){$('#gaveta').innerHTML='<button class="fechar" aria-label="Fechar menu" onclick="fecharGaveta()">✕</button><h2>🌸 Cantinho da Flávia</h2><p class="mu">Tudo aqui nos três pontinhos ⋯</p>'+ABAS.map(function(a){return '<button class="itemMenu '+(tab===a[0]?'on':'')+'" onclick="go(\''+a[0]+'\')"><span class="ic">'+a[1]+'</span>'+a[2]+'</button>'}).join('')+'<p class="mu" style="margin-top:14px">Versão 1.1 · funciona sem internet depois de abrir uma vez com internet</p>'}
 function feriasTexto(){
  var ini=new Date(2026,11,21),fim=new Date(2027,0,4),agora=new Date();agora.setHours(0,0,0,0);
  var dia=86400000;
  if(agora<ini){var faltam=Math.round((ini-agora)/dia);return '<div class="big">'+faltam+(faltam===1?' dia':' dias')+'</div><p class="mu">para as férias começarem, segunda 21/12/2026 — 15 dias até 04/01/2027 🌴</p>'}
  if(agora<=fim){var n=Math.round((agora-ini)/dia)+1;return '<div class="big">Dia '+n+' de 15</div><p class="mu">das suas férias 🌴 até segunda 04/01/2027. Aproveita sem pressa!</p>'}
- return '<p>As férias de 21/12/2026 a 04/01/2027 já passaram — guarda as lembranças no diário 🎁</p>';
+ return '<p>As férias de 21/12/2026 a 04/01/2027 já passaram 🌸</p>';
 }
 function frasesChines(){
  var frases=[['Xiūxi yíxià, mànman lái','休息一下，慢慢来','Descansa um pouquinho, vai com calma'],['Jīntiān shì hǎo rìzi','今天是好日子','Hoje é um bom dia'],['Wǒ hěn kāixīn','我很开心','Estou muito feliz'],['Mànman chī, mànman hē','慢慢吃，慢慢喝','Come devagar, bebe devagar'],['Xièxie nǐ, Fānghuá','谢谢你，芳华','Obrigada, Fānghuá']];
@@ -66,26 +77,32 @@ function proximoCuidado(){
  var futuros=S.cachorro.filter(function(c){return c.proxima&&c.proxima>=hoje()}).sort(function(a,b){return a.proxima<b.proxima?-1:1});
  return futuros.length?futuros[0]:null;
 }
+function empurraozinho(){
+ var h=new Date().getHours();
+ if(h<12||h>=18)return '';
+ var ideias=['mexer o corpo um pouquinho, do seu jeitinho 💪','ler umas páginas do que você gosta 📚','estudar um pouquinho, sem pressa 🇨🇳','arrumar uma coisinha em casa, só uma 🏠','cuidar de você: um banho gostoso, um chá, respirar 🌸'];
+ var i=Math.floor(Date.now()/86400000)%ideias.length;
+ return '<section class="card"><h2>💛 Empurrãozinho da tarde</h2><p>Sem cobrança, só um carinho: que tal '+ideias[i]+'? Se hoje não der, tá tudo bem também.</p></section>';
+}
 function telaInicio(){
- var f=frasesChines(),g=S.gratidao[hoje()]||'';
+ var f=frasesChines();
  var pend=S.compras.filter(function(c){return !c.feito}).length;
  var proj=S.projetos.filter(function(p){return !p.pronto})[0];
  var pc=proximoCuidado();
- var dor=S.doramas.filter(function(d){return d.estado==='assistindo'})[0];
- var liv=S.livros.filter(function(l){return l.estado==='lendo'})[0];
+ var mes=hoje().slice(0,7);
+ var aPagar=S.contas.filter(function(c){return !c.pago&&(c.venc||'').slice(0,7)===mes}).length;
  var resumo='<div class="item">🛒 Compras pendentes: <b>'+pend+'</b></div>'
   +'<div class="item">🧶 Crochê: <b>'+(proj?esc(proj.nome)+' · carreira '+proj.carreiras:'nenhum projeto em andamento')+'</b></div>'
   +'<div class="item">🐶 '+(S.cachorroNome?esc(S.cachorroNome):'Cachorro')+': <b>'+(pc?esc(pc.tipo)+' em '+fmtData(pc.proxima):'nenhum cuidado marcado')+'</b></div>'
-  +'<div class="item">📺 Dorama: <b>'+(dor?esc(dor.nome)+' · episódio '+dor.episodio:'nenhum assistindo agora')+'</b></div>'
-  +'<div class="item">📚 Leitura: <b>'+(liv?esc(liv.nome):'nenhum livro em andamento')+'</b></div>';
+  +'<div class="item">🔖 Guardei pra mim: <b>'+S.guardados.length+(S.guardados.length===1?' coisinha guardada':' coisinhas guardadas')+'</b></div>'
+  +'<div class="item">💰 Contas a pagar este mês: <b>'+aPagar+'</b></div>';
  return '<section class="card"><h2>🌴 Suas férias</h2>'+feriasTexto()+'</section>'
+ +empurraozinho()
  +'<section class="card"><h2>🇨🇳 Frasezinha de chinês do dia</h2><div class="pinyin">'+f[0]+'</div><p>'+f[1]+' — '+f[2]+'</p></section>'
- +'<section class="card"><h2>💛 Gratidão de hoje</h2><textarea id="gratidaoHoje" placeholder="Uma coisinha boa de hoje...">'+esc(g)+'</textarea><button onclick="salvarGratidao()">Guardar</button></section>'
  +'<section class="card"><h2>📌 Resumo do cantinho</h2>'+resumo+'</section>'
- +'<section class="card"><h2>📱 Instalar no celular</h2><p class="mu">Funciona sem internet depois de abrir uma vez com internet. Se trocar de aparelho, abre o mesmo link e entra com sua conta aqui embaixo pra recuperar tudo.</p><div class="row"><button onclick="installApp()">Instalar agora</button></div><p class="mu" id="installMsg">No Redmi: abre este link no Chrome → toca nos três pontinhos ⋮ → “Adicionar à tela inicial”.</p></section>'
+ +'<section class="card"><h2>📱 Instalar no celular</h2><p class="mu">Funciona sem internet depois de abrir uma vez com internet. Se trocar de aparelho, abre o mesmo link e entra com sua conta aqui embaixo pra recuperar tudo. Os prints de “Guardei pra mim” ficam só neste aparelho.</p><div class="row"><button onclick="installApp()">Instalar agora</button></div><p class="mu" id="installMsg">No Redmi: abre este link no Chrome → toca nos três pontinhos ⋮ → “Adicionar à tela inicial”.</p></section>'
  +'<section class="card"><h2>☁️ Sua conta (opcional)</h2><p class="mu">Sem entrar, tudo fica salvo neste aparelho. Entrando com a mesma conta dos outros apps, suas coisas salvam na nuvem.</p><div id="fbBox"><p class="mu">Carregando a entrada... se estiver sem internet, ela aparece quando a conexão voltar.</p></div></section>';
 }
-function salvarGratidao(){S.gratidao[hoje()]=$('#gratidaoHoje').value.trim();save();render()}
 function telaCroche(){
  var projetos=S.projetos.length?S.projetos.map(function(p,i){
   return '<div class="item"><b class="'+(p.pronto?'feito':'')+'">'+esc(p.nome)+'</b>'+(p.nota?'<div class="mu">'+esc(p.nota)+'</div>':'')
@@ -153,35 +170,84 @@ function telaCachorro(){
 }
 function salvarNomeCao(){S.cachorroNome=$('#caoNome').value.trim();save();render()}
 function addCao(){S.cachorro.unshift({tipo:$('#caoTipo').value,data:$('#caoData').value||hoje(),nota:$('#caoNota').value.trim(),proxima:$('#caoProxima').value});save();render()}
-function telaSurpresa(){
- var diario=S.diario.length?S.diario.map(function(d,i){return '<div class="item"><b>'+fmtData(d.data)+'</b><div>'+esc(d.texto).replace(/\n/g,'<br>')+'</div><button class="ghost s" onclick="apagar(\'diario\','+i+')">Apagar</button></div>'}).join(''):vazio('Nenhuma página ainda 🌴');
- var jaTem={};S.doramas.forEach(function(d){jaTem[d.nome]=1});
- var sugestoes=DORAMAS_SUGERIDOS.filter(function(n){return !jaTem[n]}).map(function(n){return '<button class="ghost s" onclick="addDoramaSugerido(this.dataset.nome)" data-nome="'+esc(n)+'">+ '+esc(n)+'</button>'}).join(' ');
- var doramas=S.doramas.length?S.doramas.map(function(d,i){
-  return '<div class="item"><b>'+esc(d.nome)+'</b><span class="tag">'+esc(d.estado)+'</span><div class="mu">episódio '+d.episodio+'</div>'
-  +'<div class="row"><button class="ghost s" onclick="episodio('+i+',1)">+ episódio</button><button class="ghost s" onclick="estadoDorama('+i+')">Mudar estado</button><button class="ghost s" onclick="apagar(\'doramas\','+i+')">Apagar</button></div></div>';
- }).join(''):vazio('Nenhum dorama ainda 📺');
- var livros=S.livros.length?S.livros.map(function(l,i){
-  return '<div class="item"><b>'+esc(l.nome)+'</b><span class="tag">'+esc(l.estado)+'</span>'+(l.nota?'<div class="mu">'+esc(l.nota)+'</div>':'')
-  +'<div class="row"><button class="ghost s" onclick="estadoLivro('+i+')">Mudar estado</button><button class="ghost s" onclick="apagar(\'livros\','+i+')">Apagar</button></div></div>';
- }).join(''):vazio('Estante vazia por enquanto 📚');
- var grat=Object.keys(S.gratidao).filter(function(k){return S.gratidao[k]}).sort().reverse().slice(0,7).map(function(k){return '<div class="item"><b>'+fmtData(k)+'</b><div>'+esc(S.gratidao[k])+'</div></div>'}).join('')||vazio('Sua gratidão de hoje fica na aba Início 💛');
- return '<section class="card"><h2>🌴 Diário de férias</h2>'+diario+'<textarea id="diarioTexto" placeholder="Como foi o dia?"></textarea><button onclick="addDiario()">Guardar página de hoje</button></section>'
- +'<section class="card"><h2>📺 Doramas</h2>'+doramas+(sugestoes?'<p class="mu">Os que você me contou — toca pra adicionar:</p><div class="row">'+sugestoes+'</div>':'')
- +'<input id="dorNome" placeholder="Outro dorama"><button onclick="addDorama()">Adicionar</button></section>'
- +'<section class="card"><h2>📚 Minha estante</h2>'+livros+'<input id="livNome" placeholder="Nome do livro"><input id="livNota" placeholder="Notinha sua (opcional)"><button onclick="addLivro()">Adicionar livro</button></section>'
- +'<section class="card"><h2>💛 Gratidão dos últimos dias</h2>'+grat+'</section>';
+function telaGuardados(){
+ var lista=S.guardados.map(function(g,i){return{g:g,i:i}}).filter(function(x){
+  var q=buscaGuardado.toLowerCase();
+  return (tagGuardado==='Todas'||x.g.tag===tagGuardado)&&(!q||(x.g.titulo+' '+(x.g.nota||'')+' '+x.g.tag).toLowerCase().indexOf(q)>=0);
+ });
+ var html=lista.length?lista.map(function(x){var g=x.g;
+  return '<div class="item"><b>'+esc(g.titulo)+'</b><span class="tag">'+esc(g.tag)+'</span>'
+  +(g.nota?'<div class="mu">'+esc(g.nota).replace(/\n/g,'<br>')+'</div>':'')
+  +(g.img?'<img class="print" alt="Print guardado" src="'+g.img+'">':'')
+  +'<div class="row">'+(g.link?'<button class="s" onclick="abrirLink('+x.i+')">Abrir link ↗</button>':'')
+  +'<button class="ghost s" onclick="apagar(\'guardados\','+x.i+')">Apagar</button></div></div>';
+ }).join(''):vazio('Nada guardado aqui ainda 🔖<br>Viu um vídeo legal? Cola o link aqui pra nunca mais perder.');
+ return '<section class="card"><h2>🔖 Guardei pra mim</h2><p class="mu">Link de vídeo, anotação e print num lugar só — sem depender do TikTok nem do WhatsApp.</p>'
+ +'<input placeholder="Buscar o que guardei..." value="'+esc(buscaGuardado)+'" oninput="buscaGuardado=this.value;render()">'
+ +'<select onchange="tagGuardado=this.value;render()"><option '+(tagGuardado==='Todas'?'selected':'')+'>Todas</option>'+TAGS.map(function(t){return '<option '+(t===tagGuardado?'selected':'')+'>'+t+'</option>'}).join('')+'</select>'
+ +html+'</section>'
+ +'<section class="card"><h2>➕ Guardar uma coisinha</h2><input id="gTitulo" placeholder="O que é? (ex.: vídeo de crochê da blusa)">'
+ +'<input id="gLink" placeholder="Link do vídeo ou canal (opcional)">'
+ +'<select id="gTag">'+TAGS.map(function(t){return '<option>'+t+'</option>'}).join('')+'</select>'
+ +'<textarea id="gNota" placeholder="Anotação (opcional)"></textarea>'
+ +'<label class="mu">Print ou foto (opcional, fica só neste aparelho)</label><input id="gPrint" type="file" accept="image/*" onchange="lerPrint(this)">'
+ +(printPendente?'<img class="print" alt="Print escolhido" src="'+printPendente+'">':'')
+ +'<button onclick="addGuardado()">Guardar pra mim 🔖</button></section>';
 }
-function addDiario(){var t=$('#diarioTexto').value.trim();if(!t)return;S.diario.unshift({data:hoje(),texto:t});save();render()}
-function addDoramaSugerido(n){S.doramas.unshift({nome:n,estado:'quero assistir',episodio:1});save();render()}
-function addDorama(){var n=$('#dorNome').value.trim();if(!n)return;S.doramas.unshift({nome:n,estado:'quero assistir',episodio:1});save();render()}
-function episodio(i,d){S.doramas[i].episodio=Math.max(1,S.doramas[i].episodio+d);if(S.doramas[i].estado==='quero assistir')S.doramas[i].estado='assistindo';save();render()}
-function estadoDorama(i){var e=['quero assistir','assistindo','terminei'];var atual=e.indexOf(S.doramas[i].estado);S.doramas[i].estado=e[(atual+1)%e.length];save();render()}
-function addLivro(){var n=$('#livNome').value.trim();if(!n)return;S.livros.unshift({nome:n,nota:$('#livNota').value.trim(),estado:'quero ler'});save();render()}
-function estadoLivro(i){var e=['quero ler','lendo','terminei'];var atual=e.indexOf(S.livros[i].estado);S.livros[i].estado=e[(atual+1)%e.length];save();render()}
+function lerPrint(input){
+ var arq=input.files&&input.files[0];if(!arq)return;
+ var img=new Image();
+ img.onload=function(){
+  var max=900,esc2=Math.min(1,max/Math.max(img.width,img.height));
+  var c=document.createElement('canvas');c.width=Math.round(img.width*esc2);c.height=Math.round(img.height*esc2);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  printPendente=c.toDataURL('image/jpeg',0.82);URL.revokeObjectURL(img.src);render();
+ };
+ img.src=URL.createObjectURL(arq);
+}
+function addGuardado(){
+ var t=$('#gTitulo').value.trim(),link=$('#gLink').value.trim();
+ if(!t&&!link&&!printPendente)return;
+ S.guardados.unshift({id:Date.now(),titulo:t||'Sem título',link:link,tag:$('#gTag').value,nota:$('#gNota').value.trim(),img:printPendente||'',data:hoje()});
+ printPendente='';save();render();
+}
+function abrirLink(i){var l=S.guardados[i].link;if(l)window.open(l,'_blank','noopener')}
+function moeda(v){return 'R$ '+Number(v||0).toFixed(2).replace('.',',')}
+function parseValor(t){return parseFloat(String(t||'').replace(/\./g,'').replace(',','.'))||0}
+function telaDinheiro(){
+ var mes=hoje().slice(0,7);
+ var entrou=S.entradas.filter(function(e){return (e.data||'').slice(0,7)===mes}).reduce(function(a,e){return a+e.valor},0);
+ var contasMes=S.contas.filter(function(c){return (c.venc||'').slice(0,7)===mes});
+ var totalContas=contasMes.reduce(function(a,c){return a+c.valor},0);
+ var falta=contasMes.filter(function(c){return !c.pago}).reduce(function(a,c){return a+c.valor},0);
+ var sobrou=entrou-totalContas;
+ var contas=S.contas.length?S.contas.map(function(c,i){return{c:c,i:i}}).sort(function(a,b){return (a.c.venc||'')<(b.c.venc||'')?-1:1}).map(function(x){var c=x.c;
+  var vencida=!c.pago&&c.venc&&c.venc<hoje();
+  return '<div class="item"><label><input type="checkbox" style="width:auto" '+(c.pago?'checked':'')+' onchange="pagarConta('+x.i+')"> <b class="'+(c.pago?'feito':'')+'">'+esc(c.nome)+'</b></label>'
+  +'<span class="tag">'+moeda(c.valor)+'</span>'+(c.venc?'<div class="mu">vence '+fmtData(c.venc)+(vencida?' · já venceu, sem pressa, só pra você ver':'')+(c.pago?' · pago ✅':'')+'</div>':'')
+  +'<button class="ghost s" onclick="apagar(\'contas\','+x.i+')">Apagar</button></div>';
+ }).join(''):vazio('Nenhuma conta anotada ainda 💰');
+ var entradas=S.entradas.length?S.entradas.map(function(e,i){
+  return '<div class="item"><b>'+esc(e.nome)+'</b><span class="tag">'+moeda(e.valor)+'</span><div class="mu">'+fmtData(e.data)+'</div><button class="ghost s" onclick="apagar(\'entradas\','+i+')">Apagar</button></div>';
+ }).join(''):vazio('Nenhuma entrada anotada ainda.');
+ return '<section class="card"><h2>💰 Dinheiro do mês</h2>'
+ +'<p class="mu" style="text-align:center">Quanto sobrou este mês</p><div class="saldo">'+moeda(sobrou)+'</div>'
+ +'<div class="item">🌸 Entrou: <b>'+moeda(entrou)+'</b></div>'
+ +'<div class="item">🧾 Contas do mês: <b>'+moeda(totalContas)+'</b></div>'
+ +'<div class="item">📌 Ainda falta pagar: <b>'+moeda(falta)+'</b></div></section>'
+ +'<section class="card"><h2>🧾 Contas a pagar</h2>'+contas
+ +'<input id="contaNome" placeholder="Conta (ex.: luz, internet)"><div class="row"><input id="contaValor" inputmode="decimal" placeholder="Valor (ex.: 120,50)"><input id="contaVenc" type="date"></div>'
+ +'<button onclick="addConta()">Adicionar conta</button></section>'
+ +'<section class="card"><h2>🌸 Entradas</h2>'+entradas
+ +'<input id="entNome" placeholder="Entrada (ex.: salário)"><div class="row"><input id="entValor" inputmode="decimal" placeholder="Valor"><input id="entData" type="date" value="'+hoje()+'"></div>'
+ +'<button onclick="addEntrada()">Adicionar entrada</button></section>';
+}
+function addConta(){var n=$('#contaNome').value.trim();if(!n)return;S.contas.unshift({nome:n,valor:parseValor($('#contaValor').value),venc:$('#contaVenc').value});save();render()}
+function pagarConta(i){S.contas[i].pago=!S.contas[i].pago;save();render()}
+function addEntrada(){var n=$('#entNome').value.trim();if(!n)return;S.entradas.unshift({nome:n,valor:parseValor($('#entValor').value),data:$('#entData').value||hoje()});save();render()}
 function render(){
  renderNav();
- var telas={inicio:telaInicio,croche:telaCroche,receitas:telaReceitas,compras:telaCompras,cachorro:telaCachorro,surpresa:telaSurpresa};
+ var telas={inicio:telaInicio,croche:telaCroche,receitas:telaReceitas,compras:telaCompras,cachorro:telaCachorro,guardados:telaGuardados,dinheiro:telaDinheiro};
  $('#app').innerHTML=telas[tab]();
  if(tab==='inicio'&&window.fbRender)window.fbRender();
 }
@@ -193,15 +259,18 @@ async function installApp(){var m=$('#installMsg');
  if(m)m.textContent='Neste navegador o botão direto não apareceu. Abre o link no Chrome do celular, toca nos três pontinhos ⋮ e escolhe “Adicionar à tela inicial”.'}
 render();
 function atualizarAvisoOffline(){var e=document.getElementById('avisoOffline');if(e)e.style.display=navigator.onLine?'none':'block'}
-window.addEventListener('online',function(){atualizarAvisoOffline();if(window.fbSave)window.fbSave(S)});
+window.addEventListener('online',function(){atualizarAvisoOffline();if(window.fbSave)window.fbSave(estadoNuvem())});
 window.addEventListener('offline',atualizarAvisoOffline);
 atualizarAvisoOffline();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
 </script>
 <script>
 window.applyCloudState=function(cloud){
- if(localStorage.getItem('cantinho-pendente')==='1'){if(window.fbSave)window.fbSave(S);localStorage.removeItem('cantinho-pendente');return}
- S=Object.assign(S,cloud);localStorage.setItem('cantinho-da-flavia-v1',JSON.stringify(S));render();
+ if(localStorage.getItem('cantinho-pendente')==='1'){if(window.fbSave)window.fbSave(estadoNuvem());localStorage.removeItem('cantinho-pendente');return}
+ var prints={};(S.guardados||[]).forEach(function(g){if(g.img)prints[g.id]=g.img});
+ S=Object.assign(S,cloud);
+ (S.guardados||[]).forEach(function(g){if(!g.img&&prints[g.id])g.img=prints[g.id]});
+ localStorage.setItem('cantinho-da-flavia-v1',JSON.stringify(S));render();
 };
 </script>
 <script type="module">
@@ -220,7 +289,7 @@ window.fbRender=function(){var box=document.getElementById('fbBox');if(!box)retu
  else{box.innerHTML='<input id="fbEmail" type="email" placeholder="Seu e-mail"><input id="fbPass" type="password" placeholder="Sua senha"><div class="row"><button onclick="fbIn()">Entrar</button><button class="ghost" onclick="fbReset()">Esqueci a senha</button></div><p class="mu" id="fbMsg"></p>'}};
 onAuthStateChanged(auth,async function(user){
  uid=user?user.uid:null;userEmail=user?user.email:null;window.fbRender();
- if(user){try{var snap=await getDoc(doc(db,'users',uid,'cantinho','data'));if(snap.exists()&&snap.data().state){window.applyCloudState(JSON.parse(snap.data().state))}else if(window.fbSave){window.fbSave(S)}}catch(e){}}
+ if(user){try{var snap=await getDoc(doc(db,'users',uid,'cantinho','data'));if(snap.exists()&&snap.data().state){window.applyCloudState(JSON.parse(snap.data().state))}else if(window.fbSave){window.fbSave(estadoNuvem())}}catch(e){}}
 });
 </script>
 </body>

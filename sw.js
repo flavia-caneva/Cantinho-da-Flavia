@@ -1,7 +1,7 @@
-/* Cantinho da Flávia 1.0 — offline de verdade.
+/* Cantinho da Flávia 1.1 — offline de verdade.
    Guarda o app inteiro no aparelho na primeira visita com internet.
-   Depois, as seis abas abrem sem internet; só a nuvem espera. */
-const CACHE='cantinho-da-flavia-v1';
+   Depois, todas as telas abrem sem internet; só a nuvem espera. */
+const CACHE='cantinho-da-flavia-v2';
 const ARQUIVOS=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(CACHE).then(c=>Promise.all(
