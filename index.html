@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="1.1">
+<meta name="app-version" content="1.2">
 <meta name="theme-color" content="#a855f7">
 <title>Cantinho da Flávia</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -37,6 +37,7 @@ textarea{min-height:70px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:ce
 #gaveta .fechar{position:absolute;top:14px;right:14px;background:#fae8ff;color:var(--lilas2);width:38px;height:38px;border-radius:50%;padding:0;font-size:1.1rem}
 img.print{width:100%;border-radius:14px;margin:8px 0;border:1px solid var(--borda)}
 .saldo{font-size:2rem;font-weight:800;color:var(--rosa);text-align:center}
+.hero{margin:4px 0 12px}.hero img{display:block;width:100%;height:auto;border-radius:22px;border:1px solid var(--borda);box-shadow:0 4px 16px rgba(168,85,247,.20)}
 </style>
 </head>
 <body>
@@ -61,7 +62,7 @@ function go(t){tab=t;fecharGaveta();render();window.scrollTo(0,0)}
 function abrirGaveta(){$('#veu').style.display='block';$('#gaveta').classList.add('aberta')}
 function fecharGaveta(){var v=$('#veu'),g=$('#gaveta');if(v)v.style.display='none';if(g)g.classList.remove('aberta')}
 function vazio(msg){return '<div class="vazio">'+msg+'</div>'}
-function renderNav(){$('#gaveta').innerHTML='<button class="fechar" aria-label="Fechar menu" onclick="fecharGaveta()">✕</button><h2>🌸 Cantinho da Flávia</h2><p class="mu">Tudo aqui nos três pontinhos ⋯</p>'+ABAS.map(function(a){return '<button class="itemMenu '+(tab===a[0]?'on':'')+'" onclick="go(\''+a[0]+'\')"><span class="ic">'+a[1]+'</span>'+a[2]+'</button>'}).join('')+'<p class="mu" style="margin-top:14px">Versão 1.1 · funciona sem internet depois de abrir uma vez com internet</p>'}
+function renderNav(){$('#gaveta').innerHTML='<button class="fechar" aria-label="Fechar menu" onclick="fecharGaveta()">✕</button><h2>🌸 Cantinho da Flávia</h2><p class="mu">Tudo aqui nos três pontinhos ⋯</p>'+ABAS.map(function(a){return '<button class="itemMenu '+(tab===a[0]?'on':'')+'" onclick="go(\''+a[0]+'\')"><span class="ic">'+a[1]+'</span>'+a[2]+'</button>'}).join('')+'<p class="mu" style="margin-top:14px">Versão 1.2 · funciona sem internet depois de abrir uma vez com internet</p>'}
 function feriasTexto(){
  var ini=new Date(2026,11,21),fim=new Date(2027,0,4),agora=new Date();agora.setHours(0,0,0,0);
  var dia=86400000;
@@ -96,7 +97,8 @@ function telaInicio(){
   +'<div class="item">🐶 '+(S.cachorroNome?esc(S.cachorroNome):'Cachorro')+': <b>'+(pc?esc(pc.tipo)+' em '+fmtData(pc.proxima):'nenhum cuidado marcado')+'</b></div>'
   +'<div class="item">🔖 Guardei pra mim: <b>'+S.guardados.length+(S.guardados.length===1?' coisinha guardada':' coisinhas guardadas')+'</b></div>'
   +'<div class="item">💰 Contas a pagar este mês: <b>'+aPagar+'</b></div>';
- return '<section class="card"><h2>🌴 Suas férias</h2>'+feriasTexto()+'</section>'
+ return '<div class="hero"><img src="inicio.jpg" alt="Ilustração da Flávia no sofá lendo, com o cachorro ao lado e dorama na TV: Bom dia, Flávia, Fānghuá 芳华, seu cantinho"></div>'
+ +'<section class="card"><h2>🌴 Suas férias</h2>'+feriasTexto()+'</section>'
  +empurraozinho()
  +'<section class="card"><h2>🇨🇳 Frasezinha de chinês do dia</h2><div class="pinyin">'+f[0]+'</div><p>'+f[1]+' — '+f[2]+'</p></section>'
  +'<section class="card"><h2>📌 Resumo do cantinho</h2>'+resumo+'</section>'
