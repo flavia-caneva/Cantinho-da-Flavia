@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="1.3">
+<meta name="app-version" content="1.4">
 <meta name="theme-color" content="#f3eafd">
 <title>Cantinho da Flávia</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -32,6 +32,8 @@ input[type=checkbox]{width:21px;height:21px;accent-color:var(--rosa2);vertical-a
 textarea{min-height:76px}.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
 .mu{color:var(--suave);font-size:.95rem}.item{border-top:1px solid #f1e7ff;padding:12px 0}.item:first-of-type{border-top:0}
 .item b{font-weight:800}.tag{display:inline-block;background:#f1e7ff;color:var(--lilas2);border-radius:999px;padding:3px 11px;font-size:.8rem;font-weight:800;margin-left:7px;vertical-align:1px}
+.tag.repete{background:#fce7f3;color:var(--rosa2)}
+.item .row{flex-wrap:nowrap}.item .row button{white-space:nowrap;padding-left:6px;padding-right:6px;font-size:.88rem}
 a{color:var(--rosa2);font-weight:800}
 #avisoOffline{display:none;background:#fff7e0;color:#8a5a12;text-align:center;padding:13px 16px;margin:14px 16px 0;border-radius:18px;max-width:648px;margin-left:auto;margin-right:auto;box-shadow:var(--sombra);font-weight:700}
 .big{font-size:2.1rem;font-weight:900;color:var(--rosa2);line-height:1.1}
@@ -66,7 +68,7 @@ img.print{width:100%;border-radius:18px;margin:9px 0;border:1px solid var(--bord
 var KEY='cantinho-da-flavia-v1',PEND='cantinho-pendente';
 var S={projetos:[],receitasCroche:[],fios:[],receitas:[],compras:[],cachorroNome:'',cachorro:[],guardados:[],contas:[],entradas:[]};
 try{var salvo=JSON.parse(localStorage.getItem(KEY)||'null');if(salvo)S=Object.assign(S,salvo)}catch(e){}
-var tab='inicio',buscaReceita='',catReceita='Todas',buscaGuardado='',tagGuardado='Todas',printPendente='';
+var tab='inicio',buscaReceita='',catReceita='Todas',buscaGuardado='',tagGuardado='Todas',printPendente='',editandoConta=-1;
 var ABAS=[['inicio','🏠','Início'],['croche','🧶','Crochê'],['receitas','🍰','Receitas'],['compras','🛒','Compras'],['cachorro','🐶','Cachorro'],['guardados','🔖','Guardei pra mim'],['dinheiro','💰','Dinheiro do mês']];
 var TAGS=['Receita','Exercício','Mandarim','Canal pra visitar','Outro'];
 function $(s){return document.querySelector(s)}
@@ -79,7 +81,7 @@ function go(t){tab=t;fecharGaveta();render();window.scrollTo(0,0)}
 function abrirGaveta(){$('#veu').style.display='block';$('#gaveta').classList.add('aberta')}
 function fecharGaveta(){var v=$('#veu'),g=$('#gaveta');if(v)v.style.display='none';if(g)g.classList.remove('aberta')}
 function vazio(msg){return '<div class="vazio">'+msg+'</div>'}
-function renderNav(){$('#gaveta').innerHTML='<button class="fechar" aria-label="Fechar menu" onclick="fecharGaveta()">✕</button><h2>🌸 Cantinho da Flávia</h2><p class="mu">Tudo aqui nos três pontinhos ⋯</p>'+ABAS.map(function(a){return '<button class="itemMenu '+(tab===a[0]?'on':'')+'" onclick="go(\''+a[0]+'\')"><span class="ic">'+a[1]+'</span>'+a[2]+'</button>'}).join('')+'<p class="mu" style="margin-top:14px">Versão 1.3 · funciona sem internet depois de abrir uma vez com internet</p>'}
+function renderNav(){$('#gaveta').innerHTML='<button class="fechar" aria-label="Fechar menu" onclick="fecharGaveta()">✕</button><h2>🌸 Cantinho da Flávia</h2><p class="mu">Tudo aqui nos três pontinhos ⋯</p>'+ABAS.map(function(a){return '<button class="itemMenu '+(tab===a[0]?'on':'')+'" onclick="go(\''+a[0]+'\')"><span class="ic">'+a[1]+'</span>'+a[2]+'</button>'}).join('')+'<p class="mu" style="margin-top:14px">Versão 1.4 · funciona sem internet depois de abrir uma vez com internet</p>'}
 function pontinhosFerias(feitos){var h='<div class="pontinhos">';for(var i=0;i<15;i++)h+='<i class="'+(i<feitos?'on':'')+'"></i>';return h+'</div>'}
 function feriasTexto(){
  var ini=new Date(2026,11,21),fim=new Date(2027,0,4),agora=new Date();agora.setHours(0,0,0,0);
@@ -234,6 +236,72 @@ function addGuardado(){
 function abrirLink(i){var l=S.guardados[i].link;if(l)window.open(l,'_blank','noopener')}
 function moeda(v){return 'R$ '+Number(v||0).toFixed(2).replace('.',',')}
 function parseValor(t){return parseFloat(String(t||'').replace(/\./g,'').replace(',','.'))||0}
+
+var REPETICOES=[['','Não repete'],['mensal','Repete todo mês'],['2meses','Repete a cada 2 meses'],['anual','Repete todo ano']];
+function rotuloRepete(r){for(var i=0;i<REPETICOES.length;i++)if(REPETICOES[i][0]===r)return REPETICOES[i][1].toLowerCase();return ''}
+function mesesDoPeriodo(r){return r==='mensal'?1:r==='2meses'?2:r==='anual'?12:0}
+function somarPeriodo(iso,repete,dia){
+ var p=iso.split('-'),ano=+p[0],mes=+p[1]-1+mesesDoPeriodo(repete);
+ ano+=Math.floor(mes/12);mes=mes%12;
+ var ultimo=new Date(ano,mes+1,0).getDate();
+ var d=Math.min(dia||+p[2],ultimo);
+ return ano+'-'+String(mes+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+}
+function garantirIdsContas(){
+ var mudou=false;
+ S.contas.forEach(function(c,i){
+  if(!c.id){c.id=Date.now()+i;mudou=true}
+  if(c.repete&&typeof c.serieId!=='string'){c.serieId=String(c.serieId||c.id);mudou=true}
+ });
+ return mudou;
+}
+/* Gera as próximas ocorrências das contas que repetem, sem duplicar:
+   - ao marcar paga, a próxima já aparece;
+   - ao virar o mês, a conta do mês novo aparece mesmo se a anterior
+     ainda não foi paga (a anterior fica como vencida, sem cobrança).
+   Só gera até o mês atual (mais a próxima da que foi paga), então
+   abrir o app depois de um tempo não enche a lista de uma vez. */
+function gerarRepeticoes(){
+ var mudou=garantirIdsContas();
+ var fimMes=hoje().slice(0,7)+'-31';
+ var series={};
+ S.contas.forEach(function(c){if(c.repete&&c.serieId&&c.venc){(series[c.serieId]=series[c.serieId]||[]).push(c)}});
+ Object.keys(series).forEach(function(sid){
+  var lista=series[sid].slice().sort(function(a,b){return a.venc<b.venc?-1:1});
+  var ultima=lista[lista.length-1];
+  for(var guarda=0;guarda<36;guarda++){
+   var proxVenc=somarPeriodo(ultima.venc,ultima.repete,ultima.diaVenc);
+   var jaTem=S.contas.some(function(c){return c.serieId===sid&&c.venc===proxVenc});
+   if(jaTem)break;
+   if(!ultima.pago&&proxVenc>fimMes)break;
+   var nova={id:Date.now()+Math.floor(Math.random()*100000)+guarda,nome:ultima.nome,valor:ultima.valor,venc:proxVenc,pago:false,repete:ultima.repete,serieId:sid,diaVenc:ultima.diaVenc||+ultima.venc.split('-')[2]};
+   S.contas.unshift(nova);mudou=true;ultima=nova;
+  }
+ });
+ return mudou;
+}
+function pararRepeticao(i){
+ var c=S.contas[i];if(!c||!c.serieId)return;
+ if(!confirm('Parar de repetir "'+c.nome+'"? As contas já anotadas ficam, só não nasce conta nova.'))return;
+ S.contas.forEach(function(x){if(x.serieId===c.serieId)x.repete=''});
+ save();render();
+}
+function editarConta(i){editandoConta=i;render();var el=document.getElementById('contaNome');if(el)el.focus()}
+function cancelarEdicaoConta(){editandoConta=-1;render()}
+
+function formConta(){
+ var ed=editandoConta>=0?S.contas[editandoConta]:null;
+ var repAtual=ed?(ed.repete||''):'';
+ var valorTxt=ed?String(ed.valor).replace('.',','):'';
+ return '<h3>'+(ed?'✏️ Editar conta':'➕ Nova conta')+'</h3>'
+ +'<input id="contaNome" placeholder="Conta (ex.: luz, internet)" value="'+(ed?esc(ed.nome):'')+'">'
+ +'<div class="row"><input id="contaValor" inputmode="decimal" placeholder="Valor (ex.: 120,50)" value="'+valorTxt+'"><input id="contaVenc" type="date" value="'+(ed?esc(ed.venc||''):'')+'"></div>'
+ +'<label class="mu">Essa conta se repete?</label>'
+ +'<select id="contaRepete">'+REPETICOES.map(function(r){return '<option value="'+r[0]+'"'+(r[0]===repAtual?' selected':'')+'>'+r[1]+'</option>'}).join('')+'</select>'
+ +'<p class="mu">Se repetir, a próxima conta nasce sozinha quando você marcar paga ou quando virar o mês — sem duplicar. Dá pra parar quando quiser.</p>'
+ +'<div class="row"><button onclick="addConta()">'+(ed?'Salvar conta':'Adicionar conta')+'</button>'
+ +(ed?'<button class="ghost" onclick="cancelarEdicaoConta()">Cancelar</button>':'')+'</div>';
+}
 function telaDinheiro(){
  var mes=hoje().slice(0,7);
  var entrou=S.entradas.filter(function(e){return (e.data||'').slice(0,7)===mes}).reduce(function(a,e){return a+e.valor},0);
@@ -244,8 +312,11 @@ function telaDinheiro(){
  var contas=S.contas.length?S.contas.map(function(c,i){return{c:c,i:i}}).sort(function(a,b){return (a.c.venc||'')<(b.c.venc||'')?-1:1}).map(function(x){var c=x.c;
   var vencida=!c.pago&&c.venc&&c.venc<hoje();
   return '<div class="item"><label><input type="checkbox" style="width:auto" '+(c.pago?'checked':'')+' onchange="pagarConta('+x.i+')"> <b class="'+(c.pago?'feito':'')+'">'+esc(c.nome)+'</b></label>'
-  +'<span class="tag">'+moeda(c.valor)+'</span>'+(c.venc?'<div class="mu">vence '+fmtData(c.venc)+(vencida?' · já venceu, sem pressa, só pra você ver':'')+(c.pago?' · pago ✅':'')+'</div>':'')
-  +'<button class="ghost s" onclick="apagar(\'contas\','+x.i+')">Apagar</button></div>';
+  +'<span class="tag">'+moeda(c.valor)+'</span>'+(c.repete?'<span class="tag repete">🔁 '+rotuloRepete(c.repete)+'</span>':'')
+  +(c.venc?'<div class="mu">vence '+fmtData(c.venc)+(vencida?' · já venceu, sem pressa, só pra você ver':'')+(c.pago?' · pago ✅':'')+'</div>':'')
+  +'<div class="row"><button class="ghost s" onclick="editarConta('+x.i+')">Editar</button>'
+  +(c.repete?'<button class="ghost s" onclick="pararRepeticao('+x.i+')">Parar de repetir</button>':'')
+  +'<button class="ghost s" onclick="apagar(\'contas\','+x.i+')">Apagar</button></div></div>';
  }).join(''):vazio('Nenhuma conta anotada ainda 💰');
  var entradas=S.entradas.length?S.entradas.map(function(e,i){
   return '<div class="item"><b>'+esc(e.nome)+'</b><span class="tag">'+moeda(e.valor)+'</span><div class="mu">'+fmtData(e.data)+'</div><button class="ghost s" onclick="apagar(\'entradas\','+i+')">Apagar</button></div>';
@@ -256,14 +327,31 @@ function telaDinheiro(){
  +'<div class="item">🧾 Contas do mês: <b>'+moeda(totalContas)+'</b></div>'
  +'<div class="item">📌 Ainda falta pagar: <b>'+moeda(falta)+'</b></div></section>'
  +'<section class="card"><h2>🧾 Contas a pagar</h2>'+contas
- +'<input id="contaNome" placeholder="Conta (ex.: luz, internet)"><div class="row"><input id="contaValor" inputmode="decimal" placeholder="Valor (ex.: 120,50)"><input id="contaVenc" type="date"></div>'
- +'<button onclick="addConta()">Adicionar conta</button></section>'
+ +formConta()+'</section>'
  +'<section class="card"><h2>🌸 Entradas</h2>'+entradas
  +'<input id="entNome" placeholder="Entrada (ex.: salário)"><div class="row"><input id="entValor" inputmode="decimal" placeholder="Valor"><input id="entData" type="date" value="'+hoje()+'"></div>'
  +'<button onclick="addEntrada()">Adicionar entrada</button></section>';
 }
-function addConta(){var n=$('#contaNome').value.trim();if(!n)return;S.contas.unshift({nome:n,valor:parseValor($('#contaValor').value),venc:$('#contaVenc').value});save();render()}
-function pagarConta(i){S.contas[i].pago=!S.contas[i].pago;save();render()}
+function addConta(){
+ var n=$('#contaNome').value.trim();if(!n)return;
+ var repete=$('#contaRepete').value;
+ var venc=$('#contaVenc').value||(repete?hoje():'');
+ var valor=parseValor($('#contaValor').value);
+ if(editandoConta>=0&&S.contas[editandoConta]){
+  var c=S.contas[editandoConta];
+  c.nome=n;c.valor=valor;c.venc=venc;
+  if(repete&&!c.serieId)c.serieId=String(c.id||Date.now());
+  if(c.serieId){S.contas.forEach(function(x){if(x.serieId===c.serieId)x.repete=repete});c.repete=repete}
+  else c.repete=repete;
+  if(venc)c.diaVenc=+venc.split('-')[2];
+  editandoConta=-1;
+ }else{
+  var id=Date.now();
+  S.contas.unshift({id:id,nome:n,valor:valor,venc:venc,pago:false,repete:repete,serieId:repete?String(id):'',diaVenc:venc?+venc.split('-')[2]:0});
+ }
+ gerarRepeticoes();save();render();
+}
+function pagarConta(i){S.contas[i].pago=!S.contas[i].pago;gerarRepeticoes();save();render()}
 function addEntrada(){var n=$('#entNome').value.trim();if(!n)return;S.entradas.unshift({nome:n,valor:parseValor($('#entValor').value),data:$('#entData').value||hoje()});save();render()}
 function render(){
  renderNav();
@@ -277,6 +365,7 @@ async function installApp(){var m=$('#installMsg');
  if(window.matchMedia('(display-mode: standalone)').matches){if(m)m.textContent='✅ Já está instalado neste aparelho!';return}
  if(deferredInstall){deferredInstall.prompt();var r=await deferredInstall.userChoice;deferredInstall=null;if(m)m.textContent=r.outcome==='accepted'?'🎉 Instalando! O ícone vai aparecer na tela inicial.':'Sem problema — instala quando quiser pelos três pontinhos do Chrome.';return}
  if(m)m.textContent='Neste navegador o botão direto não apareceu. Abre o link no Chrome do celular, toca nos três pontinhos ⋮ e escolhe “Adicionar à tela inicial”.'}
+if(gerarRepeticoes())save();
 render();
 function atualizarAvisoOffline(){var e=document.getElementById('avisoOffline');if(e)e.style.display=navigator.onLine?'none':'block'}
 window.addEventListener('online',function(){atualizarAvisoOffline();if(window.fbSave)window.fbSave(estadoNuvem())});
@@ -290,7 +379,7 @@ window.applyCloudState=function(cloud){
  var prints={};(S.guardados||[]).forEach(function(g){if(g.img)prints[g.id]=g.img});
  S=Object.assign(S,cloud);
  (S.guardados||[]).forEach(function(g){if(!g.img&&prints[g.id])g.img=prints[g.id]});
- localStorage.setItem('cantinho-da-flavia-v1',JSON.stringify(S));render();
+ if(window.gerarRepeticoes)window.gerarRepeticoes();localStorage.setItem('cantinho-da-flavia-v1',JSON.stringify(S));render();
 };
 </script>
 <script type="module">
