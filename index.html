@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="1.4">
+<meta name="app-version" content="2.0">
 <meta name="theme-color" content="#f3eafd">
 <title>Cantinho da Flávia</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -58,6 +58,15 @@ a{color:var(--rosa2);font-weight:800}
 img.print{width:100%;border-radius:18px;margin:9px 0;border:1px solid var(--borda)}
 .saldo{font-size:2.5rem;font-weight:900;color:var(--rosa2);text-align:center;line-height:1.1;margin:2px 0 8px}
 .hero{margin:2px 0 4px}.hero img{display:block;width:100%;height:auto;border-radius:28px;box-shadow:0 16px 38px rgba(109,40,217,.20)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;padding:12px 2px 4px}.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;background:#f6f0ff;color:var(--lilas2);border:1px solid var(--borda);box-shadow:none;border-radius:999px;padding:9px 15px;font-size:.93rem}
+.chip.on{background:linear-gradient(135deg,#a855f7,#ec4899);color:#fff;border-color:transparent}
+.barra{height:12px;background:#f1e7ff;border-radius:999px;overflow:hidden;margin:8px 0}.barra i{display:block;height:100%;background:linear-gradient(90deg,var(--lilas),var(--rosa));border-radius:999px}
+.gradeAcordes{display:grid;grid-template-columns:1fr;gap:14px}@media(min-width:560px){.gradeAcordes{grid-template-columns:1fr 1fr}}
+.acorde{border:1px solid var(--borda);border-radius:20px;padding:14px;background:#fbf9ff}
+.acordeNome{font-size:1.5rem;font-weight:900;color:var(--lilas2);text-align:center;line-height:1.1}
+pre.tab{background:#2a0a4a;color:#f5efff;border-radius:16px;padding:14px;overflow-x:auto;font-size:.86rem;line-height:1.5}
+input[type=range]{accent-color:var(--rosa2)}
 </style>
 </head>
 <body>
@@ -66,22 +75,21 @@ img.print{width:100%;border-radius:18px;margin:9px 0;border:1px solid var(--bord
 <button id="fab" aria-label="Abrir menu" onclick="abrirGaveta()">⋯</button><div id="veu" onclick="fecharGaveta()"></div><aside id="gaveta"></aside>
 <script>
 var KEY='cantinho-da-flavia-v1',PEND='cantinho-pendente';
-var S={projetos:[],receitasCroche:[],fios:[],receitas:[],compras:[],cachorroNome:'',cachorro:[],guardados:[],contas:[],entradas:[]};
+var S={projetos:[],receitasCroche:[],fios:[],receitas:[],compras:[],cachorroNome:'',cachorro:[],guardados:[],contas:[],entradas:[],saidas:[],violao:{feitos:{},melhorTroca:0,notas:''},ukulele:{feitos:{},melhorTroca:0,notas:''},avisos:{praticaAtivo:false,praticaHora:'19:30',dinheiroAtivo:true}};
 try{var salvo=JSON.parse(localStorage.getItem(KEY)||'null');if(salvo)S=Object.assign(S,salvo)}catch(e){}
-var tab='inicio',buscaReceita='',catReceita='Todas',buscaGuardado='',tagGuardado='Todas',printPendente='',editandoConta=-1;
-var ABAS=[['inicio','🏠','Início'],['croche','🧶','Crochê'],['receitas','🍰','Receitas'],['compras','🛒','Compras'],['cachorro','🐶','Cachorro'],['guardados','🔖','Guardei pra mim'],['dinheiro','💰','Dinheiro do mês']];
-var TAGS=['Receita','Exercício','Mandarim','Canal pra visitar','Outro'];
+var tab='inicio',editandoConta=-1,editandoSaida=-1;
+var ABAS=[['inicio','🏠','Início'],['violao','🎸','Violão'],['ukulele','🌺','Ukulele'],['compras','🛒','Compras'],['cachorro','🐶','Cachorro'],['dinheiro','💰','Dinheiro do mês']];
 function $(s){return document.querySelector(s)}
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function hoje(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function fmtData(iso){if(!iso)return'';var p=iso.split('-');return p[2]+'/'+p[1]+'/'+p[0]}
 function estadoNuvem(){var c=JSON.parse(JSON.stringify(S));(c.guardados||[]).forEach(function(g){delete g.img});return c}
 function save(){localStorage.setItem(KEY,JSON.stringify(S));if(navigator.onLine&&window.fbSave)window.fbSave(estadoNuvem());else localStorage.setItem(PEND,'1')}
-function go(t){tab=t;fecharGaveta();render();window.scrollTo(0,0)}
+function go(t){if(window.pararSons)pararSons();tab=t;fecharGaveta();render();window.scrollTo(0,0)}
 function abrirGaveta(){$('#veu').style.display='block';$('#gaveta').classList.add('aberta')}
 function fecharGaveta(){var v=$('#veu'),g=$('#gaveta');if(v)v.style.display='none';if(g)g.classList.remove('aberta')}
 function vazio(msg){return '<div class="vazio">'+msg+'</div>'}
-function renderNav(){$('#gaveta').innerHTML='<button class="fechar" aria-label="Fechar menu" onclick="fecharGaveta()">✕</button><h2>🌸 Cantinho da Flávia</h2><p class="mu">Tudo aqui nos três pontinhos ⋯</p>'+ABAS.map(function(a){return '<button class="itemMenu '+(tab===a[0]?'on':'')+'" onclick="go(\''+a[0]+'\')"><span class="ic">'+a[1]+'</span>'+a[2]+'</button>'}).join('')+'<p class="mu" style="margin-top:14px">Versão 1.4 · funciona sem internet depois de abrir uma vez com internet</p>'}
+function renderNav(){$('#gaveta').innerHTML='<button class="fechar" aria-label="Fechar menu" onclick="fecharGaveta()">✕</button><h2>🌸 Cantinho da Flávia</h2><p class="mu">Tudo aqui nos três pontinhos ⋯</p>'+ABAS.map(function(a){return '<button class="itemMenu '+(tab===a[0]?'on':'')+'" onclick="go(\''+a[0]+'\')"><span class="ic">'+a[1]+'</span>'+a[2]+'</button>'}).join('')+'<p class="mu" style="margin-top:14px">Versão 2.0 · funciona sem internet depois de abrir uma vez com internet</p>'}
 function pontinhosFerias(feitos){var h='<div class="pontinhos">';for(var i=0;i<15;i++)h+='<i class="'+(i<feitos?'on':'')+'"></i>';return h+'</div>'}
 function feriasTexto(){
  var ini=new Date(2026,11,21),fim=new Date(2027,0,4),agora=new Date();agora.setHours(0,0,0,0);
@@ -108,59 +116,25 @@ function empurraozinho(){
 function telaInicio(){
  var f=frasesChines();
  var pend=S.compras.filter(function(c){return !c.feito}).length;
- var proj=S.projetos.filter(function(p){return !p.pronto})[0];
+ var pv=musProgresso('violao'),pu=musProgresso('ukulele');
  var pc=proximoCuidado();
  var mes=hoje().slice(0,7);
  var aPagar=S.contas.filter(function(c){return !c.pago&&(c.venc||'').slice(0,7)===mes}).length;
  var resumo='<div class="item">🛒 Compras pendentes: <b>'+pend+'</b></div>'
-  +'<div class="item">🧶 Crochê: <b>'+(proj?esc(proj.nome)+' · carreira '+proj.carreiras:'nenhum projeto em andamento')+'</b></div>'
+  +'<div class="item">🎸 Violão: <b>'+pv.feitos+' de '+pv.total+' dias do plano</b></div>'
+  +'<div class="item">🌺 Ukulele: <b>'+pu.feitos+' de '+pu.total+' dias do plano</b></div>'
   +'<div class="item">🐶 '+(S.cachorroNome?esc(S.cachorroNome):'Cachorro')+': <b>'+(pc?esc(pc.tipo)+' em '+fmtData(pc.proxima):'nenhum cuidado marcado')+'</b></div>'
-  +'<div class="item">🔖 Guardei pra mim: <b>'+S.guardados.length+(S.guardados.length===1?' coisinha guardada':' coisinhas guardadas')+'</b></div>'
   +'<div class="item">💰 Contas a pagar este mês: <b>'+aPagar+'</b></div>';
  return '<div class="hero"><img src="inicio.jpg" alt="Ilustração da Flávia no sofá lendo, com o cachorro ao lado e dorama na TV: Bom dia, Flávia, Fānghuá 芳华, seu cantinho"></div>'
  +'<section class="card">'+feriasTexto()+'</section>'
  +empurraozinho()
  +'<section class="card"><p class="rotulo">Frasezinha de chinês</p><div class="pinyin">'+f[0]+' '+f[1]+'</div><p class="mu">'+f[2]+' — ouve na cabeça e repete de leve.</p></section>'
  +'<section class="card"><p class="rotulo">Resumo do cantinho</p>'+resumo+'</section>'
- +'<section class="card"><p class="rotulo">📱 Instalar no celular</p><p class="mu">Funciona sem internet depois de abrir uma vez com internet. Se trocar de aparelho, abre o mesmo link e entra com sua conta aqui embaixo pra recuperar tudo. Os prints de “Guardei pra mim” ficam só neste aparelho.</p><div class="row"><button onclick="installApp()">Instalar agora</button></div><p class="mu" id="installMsg">No Redmi: abre este link no Chrome → toca nos três pontinhos ⋮ → “Adicionar à tela inicial”.</p></section>'
+ +telaAvisos()
+ +'<section class="card"><p class="rotulo">📱 Instalar no celular</p><p class="mu">Funciona sem internet depois de abrir uma vez com internet. Se trocar de aparelho, abre o mesmo link e entra com sua conta aqui embaixo pra recuperar tudo.</p><div class="row"><button onclick="installApp()">Instalar agora</button></div><p class="mu" id="installMsg">No Redmi: abre este link no Chrome → toca nos três pontinhos ⋮ → “Adicionar à tela inicial”.</p></section>'
  +'<section class="card"><p class="rotulo">☁️ Sua conta (opcional)</p><p class="mu">Sem entrar, tudo fica salvo neste aparelho. Entrando com a mesma conta dos outros apps, suas coisas salvam na nuvem.</p><div id="fbBox"><p class="mu">Carregando a entrada... se estiver sem internet, ela aparece quando a conexão voltar.</p></div></section>';
 }
-function telaCroche(){
- var projetos=S.projetos.length?S.projetos.map(function(p,i){
-  return '<div class="item"><b class="'+(p.pronto?'feito':'')+'">'+esc(p.nome)+'</b>'+(p.nota?'<div class="mu">'+esc(p.nota)+'</div>':'')
-  +'<div class="contador">'+p.carreiras+'</div><p class="mu" style="text-align:center">carreiras</p>'
-  +'<div class="row"><button class="ghost" onclick="carreira('+i+',-1)">− carreira</button><button onclick="carreira('+i+',1)">+ carreira</button></div>'
-  +'<div class="row" style="margin-top:8px"><button class="ghost s" onclick="alternarPronto('+i+')">'+(p.pronto?'Reabrir':'Marcar pronto 🎉')+'</button><button class="ghost s" onclick="apagar(\'projetos\','+i+')">Apagar</button></div></div>';
- }).join(''):vazio('Nenhum projeto ainda. Começa um aqui embaixo 🧶');
- var receitas=S.receitasCroche.length?S.receitasCroche.map(function(r,i){return '<div class="item"><b>'+esc(r.nome)+'</b>'+(r.link?'<div><a href="'+esc(r.link)+'" target="_blank" rel="noopener">abrir receita ↗</a></div>':'')+(r.nota?'<div class="mu">'+esc(r.nota)+'</div>':'')+'<button class="ghost s" onclick="apagar(\'receitasCroche\','+i+')">Apagar</button></div>'}).join(''):vazio('Nenhuma receita guardada ainda.');
- var fios=S.fios.length?S.fios.map(function(f,i){return '<div class="item"><b>'+esc(f.nome)+'</b><span class="tag">'+esc(f.qtd||'')+'</span>'+(f.cor?'<div class="mu">cor: '+esc(f.cor)+'</div>':'')+'<button class="ghost s" onclick="apagar(\'fios\','+i+')">Apagar</button></div>'}).join(''):vazio('Nenhum fio no estoque ainda.');
- return '<section class="card"><h2>🧶 Meus projetos</h2>'+projetos+'<input id="projNome" placeholder="Nome do projeto (ex.: tapete da sala)"><input id="projNota" placeholder="Anotação (agulha, fio...)"><button onclick="addProjeto()">Adicionar projeto</button></section>'
- +'<section class="card"><h2>📖 Receitas guardadas</h2>'+receitas+'<input id="rcNome" placeholder="Nome da receita"><input id="rcLink" placeholder="Link (opcional)"><input id="rcNota" placeholder="Anotação (opcional)"><button onclick="addReceitaCroche()">Guardar receita</button></section>'
- +'<section class="card"><h2>🧵 Estoque de fios</h2>'+fios+'<input id="fioNome" placeholder="Fio (ex.: Barroco 6)"><div class="row"><input id="fioCor" placeholder="Cor"><input id="fioQtd" placeholder="Quantidade"></div><button onclick="addFio()">Adicionar fio</button></section>';
-}
-function addProjeto(){var n=$('#projNome').value.trim();if(!n)return;S.projetos.unshift({nome:n,nota:$('#projNota').value.trim(),carreiras:0,pronto:false});save();render()}
-function carreira(i,d){S.projetos[i].carreiras=Math.max(0,S.projetos[i].carreiras+d);save();render()}
-function alternarPronto(i){S.projetos[i].pronto=!S.projetos[i].pronto;save();render()}
-function addReceitaCroche(){var n=$('#rcNome').value.trim();if(!n)return;S.receitasCroche.unshift({nome:n,link:$('#rcLink').value.trim(),nota:$('#rcNota').value.trim()});save();render()}
-function addFio(){var n=$('#fioNome').value.trim();if(!n)return;S.fios.unshift({nome:n,cor:$('#fioCor').value.trim(),qtd:$('#fioQtd').value.trim()});save();render()}
 function apagar(lista,i){if(!confirm('Apagar mesmo?'))return;S[lista].splice(i,1);save();render()}
-function telaReceitas(){
- var cats=['Todas','Doces','Salgadas','Bebidas','Outras'];
- var lista=S.receitas.map(function(r,i){return{r:r,i:i}}).filter(function(x){
-  return (catReceita==='Todas'||x.r.categoria===catReceita)&&(!buscaReceita||x.r.nome.toLowerCase().indexOf(buscaReceita.toLowerCase())>=0);
- });
- var html=lista.length?lista.map(function(x){var r=x.r;
-  return '<div class="item"><b>'+esc(r.nome)+'</b><span class="tag">'+esc(r.categoria)+'</span>'
-  +(r.ingredientes?'<div class="mu"><b>Ingredientes:</b><br>'+esc(r.ingredientes).replace(/\n/g,'<br>')+'</div>':'')
-  +(r.modo?'<div class="mu"><b>Modo de fazer:</b><br>'+esc(r.modo).replace(/\n/g,'<br>')+'</div>':'')
-  +'<div class="row"><button class="ghost s" onclick="favoritar('+x.i+')">'+(r.favorita?'⭐ Favorita':'☆ Favoritar')+'</button><button class="ghost s" onclick="apagar(\'receitas\','+x.i+')">Apagar</button></div></div>';
- }).join(''):vazio('Nenhuma receita aqui ainda 🍰');
- return '<section class="card"><h2>🍰 Receitas da casa</h2><input placeholder="Buscar receita..." value="'+esc(buscaReceita)+'" oninput="buscaReceita=this.value;render()">'
- +'<select onchange="catReceita=this.value;render()">'+cats.map(function(c){return '<option '+(c===catReceita?'selected':'')+'>'+c+'</option>'}).join('')+'</select>'+html+'</section>'
- +'<section class="card"><h2>➕ Nova receita</h2><input id="recNome" placeholder="Nome da receita"><select id="recCat"><option>Doces</option><option>Salgadas</option><option>Bebidas</option><option>Outras</option></select><textarea id="recIng" placeholder="Ingredientes, um por linha"></textarea><textarea id="recModo" placeholder="Modo de fazer"></textarea><button onclick="addReceita()">Guardar receita</button></section>';
-}
-function addReceita(){var n=$('#recNome').value.trim();if(!n)return;S.receitas.unshift({nome:n,categoria:$('#recCat').value,ingredientes:$('#recIng').value.trim(),modo:$('#recModo').value.trim(),favorita:false});save();render()}
-function favoritar(i){S.receitas[i].favorita=!S.receitas[i].favorita;save();render()}
 function telaCompras(){
  var comodos=['Mercado','Cozinha','Banheiro','Quarto','Sala','Limpeza','Cachorro','Outros'];
  var grupos=comodos.map(function(c){
@@ -192,48 +166,262 @@ function telaCachorro(){
 }
 function salvarNomeCao(){S.cachorroNome=$('#caoNome').value.trim();save();render()}
 function addCao(){S.cachorro.unshift({tipo:$('#caoTipo').value,data:$('#caoData').value||hoje(),nota:$('#caoNota').value.trim(),proxima:$('#caoProxima').value});save();render()}
-function telaGuardados(){
- var lista=S.guardados.map(function(g,i){return{g:g,i:i}}).filter(function(x){
-  var q=buscaGuardado.toLowerCase();
-  return (tagGuardado==='Todas'||x.g.tag===tagGuardado)&&(!q||(x.g.titulo+' '+(x.g.nota||'')+' '+x.g.tag).toLowerCase().indexOf(q)>=0);
- });
- var html=lista.length?lista.map(function(x){var g=x.g;
-  return '<div class="item"><b>'+esc(g.titulo)+'</b><span class="tag">'+esc(g.tag)+'</span>'
-  +(g.nota?'<div class="mu">'+esc(g.nota).replace(/\n/g,'<br>')+'</div>':'')
-  +(g.img?'<img class="print" alt="Print guardado" src="'+g.img+'">':'')
-  +'<div class="row">'+(g.link?'<button class="s" onclick="abrirLink('+x.i+')">Abrir link ↗</button>':'')
-  +'<button class="ghost s" onclick="apagar(\'guardados\','+x.i+')">Apagar</button></div></div>';
- }).join(''):vazio('Nada guardado aqui ainda 🔖<br>Viu um vídeo legal? Cola o link aqui pra nunca mais perder.');
- return '<section class="card"><h2>🔖 Guardei pra mim</h2><p class="mu">Link de vídeo, anotação e print num lugar só — sem depender do TikTok nem do WhatsApp.</p>'
- +'<input placeholder="Buscar o que guardei..." value="'+esc(buscaGuardado)+'" oninput="buscaGuardado=this.value;render()">'
- +'<select onchange="tagGuardado=this.value;render()"><option '+(tagGuardado==='Todas'?'selected':'')+'>Todas</option>'+TAGS.map(function(t){return '<option '+(t===tagGuardado?'selected':'')+'>'+t+'</option>'}).join('')+'</select>'
- +html+'</section>'
- +'<section class="card"><h2>➕ Guardar uma coisinha</h2><input id="gTitulo" placeholder="O que é? (ex.: vídeo de crochê da blusa)">'
- +'<input id="gLink" placeholder="Link do vídeo ou canal (opcional)">'
- +'<select id="gTag">'+TAGS.map(function(t){return '<option>'+t+'</option>'}).join('')+'</select>'
- +'<textarea id="gNota" placeholder="Anotação (opcional)"></textarea>'
- +'<label class="mu">Print ou foto (opcional, fica só neste aparelho)</label><input id="gPrint" type="file" accept="image/*" onchange="lerPrint(this)">'
- +(printPendente?'<img class="print" alt="Print escolhido" src="'+printPendente+'">':'')
- +'<button onclick="addGuardado()">Guardar pra mim 🔖</button></section>';
+/* ===== Violão e Ukulele — aulas completas, offline, som gerado no aparelho ===== */
+var musSec={violao:'comecar',ukulele:'comecar'};
+var MUS={
+violao:{nome:'Violão',icone:'🎸',cordas:['E','A','D','G','B','e'],nomesCordas:['6ª corda · Mi grave (E)','5ª corda · Lá (A)','4ª corda · Ré (D)','3ª corda · Sol (G)','2ª corda · Si (B)','1ª corda · Mi agudo (e)'],freqs:[82.41,110,146.83,196,246.94,329.63],
+ frase:'Você tem um violão e um sonho — aqui o sonho vira passo a passo, sem pressa e sem cobrança. 10 a 15 minutinhos por dia valem mais que 2 horas uma vez por mês.',
+ partes:[['Cabeça / mão','Onde ficam as tarraxas, que apertam e afrouxam as cordas pra afinar.'],['Tarraxas','Girar devagarinho: apertar sobe o som, afrouxar desce. Sempre pouquinho de cada vez.'],['Pestana (capotraste fixo)','A pecinha no começo do braço onde as cordas apoiam. É de onde contamos as casas.'],['Braço e casas','Cada espaço entre os trastes de metal é uma casa. Casa 1 é a primeira depois da pestana. Apertar na casa muda a nota.'],['Trastes','Os filetes de metal. O dedo aperta logo atrás do traste (perto dele, sem ficar em cima), assim o som sai limpo sem precisar de força.'],['Boca','O buraco redondo no corpo: é por onde o som sai e ganha volume.'],['Corpo / caixa','A parte grande e oca que faz o som ecoar. Abrace sem apertar.'],['Cavalete','Onde as cordas prendem no corpo, perto da boca.'],['Cordas','6 cordas. Da mais grossa pra mais fina: Mi, Lá, Ré, Sol, Si, Mi (E A D G B e). Frase pra guardar: “Eu Amo Doce, Gosto Bastante de Euforia” — ou inventa a sua!']],
+ postura:['Senta na ponta da cadeira, costas retas sem ficar dura, pés no chão.','O corpo do violão apoia na perna direita (se você é destra) e encosta de leve no peito. O braço aponta um pouquinho pra cima, não pra baixo.','Mão esquerda: polegar atrás do braço, mais ou menos no meio, como um apoio — não abraça o braço todo. Dedos curvados, apertando com a pontinha, bem atrás do traste.','Unhas da mão esquerda curtinhas ajudam o dedo a apertar sem encostar na corda vizinha.','Mão direita: relaxada sobre a boca. Pra dedilhar, polegar cuida das 3 cordas grossas (6, 5, 4) e indicador, médio e anelar cuidam das finas (3, 2, 1).','Dor na ponta dos dedos nas primeiras semanas é normal e passa: a pele cria calinho. Dor no pulso ou no ombro não é normal — para, sacode a mão e ajeita a postura.','Regra de ouro: dedo perto do traste = som limpo com pouca força. Se a corda chia, primeiro chega o dedo pro traste, depois pensa em força.'],
+ afinar:['Toca o som de referência de cada corda aqui embaixo e compara com a sua corda solta, uma por vez.','Se a sua corda está mais grave (som mais “grosso e baixo”) que a referência, aperta a tarraxa devagarinho. Se está mais aguda, afrouxa um pouquinho e depois aperta até chegar.','Truque de quem está começando: afrouxa um tiquinho primeiro e sobe até o som igualar — assim a corda não passa do ponto e não arrebenta.','Afina sempre da 6ª pra 1ª e no fim confere tudo de novo, porque mexer numa corda mexe um pouquinho nas outras.','Corda nova desafina todo dia por uma semana. É normal, não é defeito seu nem do violão.'],
+ cifras:['Cifra é o nome do acorde escrito com letras: C = Dó, D = Ré, E = Mi, F = Fá, G = Sol, A = Lá, B = Si.','A letra sozinha é acorde maior (C, G, D). Com “m” depois é menor (Am = Lá menor, Em = Mi menor) — som mais tristinho. Com “7” é acorde com sétima (G7), som de “quero resolver”.','Numa música cifrada, a cifra fica em cima da palavra onde você troca de acorde. Você não precisa ler partitura pra tocar suas músicas.','No desenho do acorde: linhas verticais são as cordas (6ª à esquerda, 1ª à direita), linhas horizontais são as casas, a linha grossa no topo é a pestana. Bolinha = onde o dedo aperta (o número dentro é o dedo: 1 indicador, 2 médio, 3 anelar, 4 mindinho). ○ = corda solta, ✕ = não toca essa corda.'],
+ tab:['Tablatura (tab) mostra onde pôr o dedo, corda por corda. São 6 linhas: a de cima é a 1ª corda (Mi fina) e a de baixo é a 6ª (Mi grossa) — parece de cabeça pra baixo, mas é como se você olhasse o braço de frente pra você.','O número na linha é a casa. 0 = corda solta. Lê da esquerda pra direita, uma nota de cada vez.','Exemplo — comecinho de “Brilha, Brilha, Estrelinha” (domínio público), na corda Si (2ª):'],
+ tabExemplo:'e |------------------|\nB |-1-1-3-3-5-5-3----|\nG |------------------|\nD |------------------|\nA |------------------|\nE |------------------|',
+ acordes:[
+  {n:'Em',nome:'Mi menor',c:[0,2,2,0,0,0],d:[0,2,3,0,0,0],dica:'O mais fácil de todos: dois dedos e já soa lindo. Começa por ele.'},
+  {n:'Am',nome:'Lá menor',c:[-1,0,2,2,1,0],d:[0,0,2,3,1,0],dica:'Não toca a 6ª corda. É o acorde tristinho mais usado.'},
+  {n:'C',nome:'Dó maior',c:[-1,3,2,0,1,0],d:[0,3,2,0,1,0],dica:'Dedos em diagonal. Não toca a 6ª corda.'},
+  {n:'G',nome:'Sol maior',c:[3,2,0,0,0,3],d:[2,1,0,0,0,3],dica:'Abre bem a mão. Com Em, C e D você toca um monte de música.'},
+  {n:'D',nome:'Ré maior',c:[-1,-1,0,2,3,2],d:[0,0,0,1,3,2],dica:'Triângulozinho nas cordas finas. Só toca da 4ª pra baixo.'},
+  {n:'Dm',nome:'Ré menor',c:[-1,-1,0,2,3,1],d:[0,0,0,2,3,1],dica:'Parecido com o D, só muda o dedo na 1ª corda pra casa 1.'},
+  {n:'E',nome:'Mi maior',c:[0,2,2,1,0,0],d:[0,2,3,1,0,0],dica:'É o Em com o indicador na 3ª corda, casa 1.'},
+  {n:'A',nome:'Lá maior',c:[-1,0,2,2,2,0],d:[0,0,1,2,3,0],dica:'Três dedos juntinhos na casa 2. Não toca a 6ª.'},
+  {n:'F',nome:'Fá maior (fácil)',c:[-1,-1,3,2,1,1],d:[0,0,3,2,1,1],dica:'Versão fácil, sem pestana: indicador deita nas duas cordas finas. A pestana inteira (casa 1 em tudo) vem depois, sem pressa.'},
+  {n:'G7',nome:'Sol com sétima',c:[3,2,0,0,0,1],d:[3,2,0,0,0,1],dica:'Pede pra cair no C. Ótimo pra finalizar frase.'}],
+ ritmos:[['Batida pra baixo (começo)','↓ ↓ ↓ ↓ — uma batida pra baixo em cada tempo, contando 1, 2, 3, 4. Mão solta, batendo com as unhas de leve. Usa o metrônomo aqui do app em 60 bpm.'],['Baixo-cima simples','↓ ↑ ↓ ↑ — desce e sobe, sem parar a mão: a mão vira um pêndulo. Mesmo quando não bate na corda, ela continua se mexendo.'],['Batida de fogueira','↓ ↓↑ ↑↓↑ — a mais usada em música popular. Conta: “baixo, baixo-cima, cima-baixo-cima”. Treina devagar sem acorde primeiro, só abafando as cordas com a mão esquerda.'],['Valsa / 3 tempos','↓ ↓↑ ↓↑ contando 1, 2, 3. Boa pra música de ninar e valsinha.'],['Dedilhado básico (arpejo)','Polegar na corda grave do acorde, depois indicador, médio e anelar nas finas, um de cada vez: P – i – m – a – m – i. No Am: 5ª corda solta, depois 3ª, 2ª, 1ª, 2ª, 3ª. Som de caixinha de música.'],['Dedilhado de bossa (depois)','Polegar marca o baixo nos tempos 1 e 3, dedos beliscam as cordas finas juntos nos tempos 2 e 4, com um atrasinho gostoso. Guarda pra quando a troca de acordes estiver firme.']],
+ escalas:[['Exercício 1-2-3-4 (dedos)','Em cada corda, casas 1, 2, 3, 4 com dedos 1, 2, 3, 4, da 6ª até a 1ª e volta. Devagar, som limpo. É o aquecimento perfeito de 2 minutos.'],['Escala de Dó maior (C)','Sem casa nenhuma difícil: Dó (5ª corda, casa 3), Ré (4ª solta), Mi (4ª, casa 2), Fá (4ª, casa 3), Sol (3ª solta), Lá (3ª, casa 2), Si (2ª solta), Dó (2ª, casa 1). Sobe e desce cantando as notas.'],['Pentatônica de Lá menor','A escala do improviso e do rock: na 6ª corda casas 5 e 8; 5ª: 5 e 7; 4ª: 5 e 7; 3ª: 5 e 7; 2ª: 5 e 8; 1ª: 5 e 8. Cinco notas que combinam com quase tudo em Am. Brinca por cima de uma batida Am – G – F – E.']],
+ musicas:[['Progressão da fogueira','G → Em → C → D, um compasso de cada (4 batidas). Com ela você acompanha dezenas de músicas conhecidas. Treina até a troca sair sem olhar.'],['Progressão tristinha bonita','Am → F → C → G. A dos refrões que grudam. Se o F travar, usa o F fácil daqui.'],['Progressão do pop','C → G → Am → F. Outra que aparece em todo lugar.'],['Brilha, Brilha, Estrelinha (domínio público)','C (brilha, brilha) F (estrelinha) C (quero ver) G (você brilhar)… volta pro C. Uma batida por tempo já funciona; a melodia na tab está na aba “Começar”.'],['Ode à Alegria (domínio público)','Melodia na 2ª corda (Si): casas 1-1-3-5, 5-3-1-0… depois 0-1-1 na 2ª e 1-1-0-0. Acompanhamento simples: C e G se revezando.'],['Ciranda, Cirandinha (folclore)','C e G7 se revezando, valsinha de 3 tempos. Boa pra treinar o G7 sem pressa.']],
+ plano:['Afinar com a referência + segurar o violão do jeitinho certo. Só isso já é vitória.','Em e Am: montar, tirar a mão, montar de novo. 10 vezes cada.','Troca Em ↔ Am com o contador de 1 minuto. Anota o número.','Batida pra baixo no metrônomo, 60 bpm, em Em.','Aprender o C. Troca Am ↔ C devagar.','Aprender o G. Progressão G → Em → C (sem D ainda).','Descanso ou só tocar o que já sabe, sem aprender nada novo.','Aprender o D. Progressão completa G → Em → C → D.','Batida de fogueira abafando as cordas, sem acorde.','Fogueira com Em e Am.','Fogueira na progressão G → Em → C → D, devagar.','Aprender o Dm e o E.','Dedilhado P-i-m-a no Am.','Revisão da semana: toca a progressão da fogueira inteira e comemora.','Aprender o A e o F fácil.','Progressão Am → F → C → G.','Exercício 1-2-3-4 em todas as cordas.','Escala de Dó maior subindo e descendo.','Brilha, Brilha com acordes + melodia na tab.','Troca C ↔ G no contador: tenta passar do seu recorde.','Descanso merecido ou música livre.','Aprender o G7. Ciranda, Cirandinha em valsa.','Dedilhado trocando Am → C sem parar a mão direita.','Ode à Alegria na tab, devagar.','Pentatônica de Lá menor: só conhecer o desenho.','Brincar de improviso na pentatônica sobre Am.','Juntar tudo: uma música inteira, do começo ao fim, sem parar nos erros.','Dia de comemorar: grava um videozinho tocando pra você mesma ver o quanto andou. 🎉']},
+ukulele:{nome:'Ukulele',icone:'🌺',cordas:['G','C','E','A'],nomesCordas:['4ª corda · Sol (G)','3ª corda · Dó (C)','2ª corda · Mi (E)','1ª corda · Lá (A)'],freqs:[392,261.63,329.63,440],
+ frase:'O ukulele é o instrumento da alegria rápida: em uma semana você já acompanha música inteira. Ele é pequeno, leve e perdoa muito — perfeito pra tocar no sofá, com o cachorro do lado.',
+ partes:[['Cabeça e tarraxas','As tarraxas afinam as 4 cordas. Gira devagarinho, pouquinho de cada vez.'],['Pestana','Pecinha no começo do braço; as casas contam a partir dela.'],['Braço e casas','Cada espaço entre trastes é uma casa. Dedo logo atrás do traste = som limpo sem força.'],['Corpo e boca','Caixinha oca com a boca redonda de onde sai o som. Não aperta contra a barriga pra não abafar.'],['Cavalete','Onde as cordas prendem no corpo.'],['Cordas (o truque dele)','4 cordas: Sol, Dó, Mi, Lá (G C E A) — da de cima pra de baixo, segurando pra tocar. A 4ª corda (Sol) é aguda, não grave: é o som “pulando” que dá o charme havaiano. Frase pra guardar: “Gosto Como Eu Amo”.'],['Tamanhos','Soprano (o menor, som mais agudinho), concerto, tenor e barítono. O afinamento G-C-E-A vale pros três primeiros; o barítono afina diferente (D-G-B-E).']],
+ postura:['Encosta o corpo do ukulele no antebraço direito, de leve contra o peito, braço um pouquinho pra cima. Ele não precisa de correia pra começar.','Mão esquerda: polegar atrás do braço, dedos curvados apertando com a pontinha, atrás do traste.','Mão direita: bate com o indicador (unha pra baixo, polpa pra cima) ou com o polegar, sobre onde o braço encontra o corpo — ali o som fica mais doce.','Por ser pequeno, o erro mais comum é apertar demais e “entortar” a nota pra cima. Leveza é o segredo: só o suficiente pra corda encostar no traste.','Unhas da esquerda curtas, da direita um tiquinho maiores ajudam na batida.'],
+ afinar:['Toca a referência de cada corda aqui embaixo e compara com a sua corda solta: Sol (G), Dó (C), Mi (E), Lá (A).','Lembra: a 4ª corda (Sol) é aguda — se você afinar ela grave igual violão, o som fica estranho e a corda fica frouxa.','Corda de nylon nova desafina muito nos primeiros dias. Afina toda vez que pegar, sem culpa: é do material.','Aperta a tarraxa devagar: subiu demais, volta um pouquinho e sobe de novo até igualar.'],
+ cifras:['Cifra igual à do violão: C = Dó, D = Ré, E = Mi, F = Fá, G = Sol, A = Lá, B = Si. “m” = menor (Am), “7” = sétima (G7).','A boa notícia: os acordes do ukulele usam 1 a 3 dedos e quase nenhum tem pestana no começo. C é um dedo só!','No desenho: linhas verticais são as cordas (4ª Sol à esquerda, 1ª Lá à direita), horizontais são as casas, linha grossa é a pestana. Bolinha com número = dedo (1 indicador, 2 médio, 3 anelar). ○ = corda solta.','Segredo que salva: muito acorde de violão vira acorde de ukulele tirando as cordas grossas — por isso quem aprende um, anda rápido no outro.'],
+ tab:['Tab do ukulele: 4 linhas. A de cima é a 1ª corda (Lá) e a de baixo é a 4ª (Sol). Número = casa, 0 = corda solta, lê da esquerda pra direita.','Exemplo — Brilha, Brilha, Estrelinha (domínio público), na corda Mi (2ª):'],
+ tabExemplo:'A |------------------|\nE |-0-0-3-3-5-5-3----|\nC |------------------|\nG |------------------|',
+ acordes:[
+  {n:'C',nome:'Dó maior',c:[0,0,0,3],d:[0,0,0,3],dica:'Um dedo só (anelar na 1ª corda, casa 3). O acorde mais feliz do ukulele.'},
+  {n:'Am',nome:'Lá menor',c:[2,0,0,0],d:[2,0,0,0],dica:'Um dedo na 4ª corda, casa 2. C e Am já fazem música.'},
+  {n:'F',nome:'Fá maior',c:[2,0,1,0],d:[2,0,1,0],dica:'Dois dedos. Com C e G7 você toca um monte de coisa.'},
+  {n:'G',nome:'Sol maior',c:[0,2,3,2],d:[0,1,3,2],dica:'Triângulozinho. O que mais pede treino dos básicos — normal.'},
+  {n:'G7',nome:'Sol com sétima',c:[0,2,1,2],d:[0,2,1,3],dica:'Pede pra cair no C. Final de frase perfeito.'},
+  {n:'Dm',nome:'Ré menor',c:[2,2,1,0],d:[2,3,1,0],dica:'Três dedos juntinhos. Tristinho e bonito.'},
+  {n:'Em',nome:'Mi menor',c:[0,4,3,2],d:[0,3,2,1],dica:'Escadinha descendo: casas 4, 3, 2. Parece difícil, o dedo aprende rápido.'},
+  {n:'A',nome:'Lá maior',c:[2,1,0,0],d:[2,1,0,0],dica:'Dois dedos, vizinho do Am.'},
+  {n:'D',nome:'Ré maior',c:[2,2,2,0],d:[1,2,3,0],dica:'Três dedos na casa 2. Se apertar, deita um dedo só nas três cordas.'},
+  {n:'E7',nome:'Mi com sétima',c:[1,2,0,2],d:[1,2,0,3],dica:'Empurra a música pro Am. Ótimo em progressão tristinha.'}],
+ ritmos:[['Batida pra baixo','↓ ↓ ↓ ↓ contando 1, 2, 3, 4 com o indicador. Começa no C, que é um dedo só.'],['Baixo-cima','↓ ↑ ↓ ↑ — mão como pêndulo, sem parar. A subida bate mais de leve, só nas cordas de baixo.'],['Batida havaiana (a clássica)','↓ ↓↑ ↑↓↑ — a mesma fogueira do violão, aqui com som de praia. Treina abafando as cordas primeiro.'],['Chunk (abafado)','Bate pra baixo e abafa as cordas com a palma no tempo 2 e 4: vira percussão. É o “tchac” que faz o ukulele soar profissional.'],['Dedilhado simples','Polegar desce pelas 4 cordas uma de cada vez (4ª, 3ª, 2ª, 1ª) e volta. No C isso já é uma musiquinha. Depois: polegar, indicador, médio, anelar, um por corda.'],['Valsa','↓ ↓↑ ↓↑ em 3 tempos, pra música de ninar e valsinha.']],
+ escalas:[['Escala de Dó maior (C)','Dó (3ª corda solta), Ré (3ª, casa 2), Mi (2ª solta), Fá (2ª, casa 1), Sol (2ª, casa 3), Lá (1ª solta), Si (1ª, casa 2), Dó (1ª, casa 3). Sobe e desce cantando.'],['Pentatônica de Lá menor (desenho aberto)','Lá (1ª solta), Dó (1ª, casa 3), Ré (2ª… espera: usa a 4ª corda, casa 2 = Lá, 3ª solta = Dó, 3ª casa 2 = Ré, 2ª solta = Mi, 2ª casa 3 = Sol, 1ª solta = Lá). Cinco notas pra brincar sobre Am.'],['Exercício de dedos','Casas 1, 2, 3, 4 em cada corda com dedos 1, 2, 3, 4, devagar e limpo. Dois minutinhos de aquecimento.']],
+ musicas:[['Progressão da praia','C → Am → F → G7, um compasso de cada. Acompanha uma infinidade de músicas alegres.'],['Progressão do pop','C → G → Am → F. Se o G travar, troca por G7 enquanto treina.'],['Brilha, Brilha, Estrelinha (domínio público)','C, F, C, G7… volta pro C. Melodia na tab da aba “Começar”.'],['Aloha ʻOe (domínio público)','C → G7 → C → F → C → G7 → C, batida havaiana devagar. A rainha Liliʻuokalani compôs — e você toca no sofá.'],['Ode à Alegria (domínio público)','Melodia na 2ª corda (Mi): 0-0-1-3, 3-1-0… com C e G7 acompanhando.'],['Ciranda, Cirandinha (folclore)','C e G7 em valsa de 3 tempos.']],
+ plano:['Afinar G-C-E-A com a referência e segurar do jeitinho certo.','C e Am: um dedo cada. Montar e desmontar 10 vezes.','Troca C ↔ Am no contador de 1 minuto.','Batida pra baixo no C, metrônomo 60 bpm.','Aprender o F. C → F → C.','Aprender o G7. Progressão C → Am → F → G7.','Descanso ou tocar livre o que já sabe.','Batida havaiana abafando as cordas.','Havaiana na progressão da praia, devagar.','Aprender o G (o triângulozinho) sem pressa.','Progressão do pop C → G → Am → F.','Aprender Dm e E7. E7 → Am.','Dedilhado descendo as cordas no C e no Am.','Revisão: progressão da praia inteira, comemorando.','Aprender A e D.','Escala de Dó maior subindo e descendo.','Brilha, Brilha com acordes e melodia.','Chunk abafado nos tempos 2 e 4.','Aloha ʻOe devagarinho.','Troca F ↔ G7 no contador: bate seu recorde.','Descanso merecido ou música livre.','Aprender o Em (escadinha 4-3-2).','Dedilhado trocando C → Am sem parar.','Ode à Alegria na tab.','Pentatônica de Lá menor: conhecer as cinco notas.','Improvisar de leve sobre Am.','Uma música inteira sem parar nos erros.','Grava um videozinho pra você ver o quanto andou em 28 dias. 🎉']}
+};
+function musEstado(inst){if(!S[inst]||typeof S[inst]!=='object')S[inst]={feitos:{},melhorTroca:0,notas:''};if(!S[inst].feitos)S[inst].feitos={};return S[inst]}
+function musProgresso(inst){var e=musEstado(inst),total=MUS[inst].plano.length,feitos=0;for(var i=0;i<total;i++)if(e.feitos['dia'+i])feitos++;return{feitos:feitos,total:total,pct:Math.round(feitos/total*100)}}
+function diagrama(inst,ac){
+ var n=MUS[inst].cordas.length,larg=34,alt=30,x0=22,y0=30,W=x0*2+larg*(n-1),H=y0+alt*4+14,s='';
+ s+='<svg viewBox="0 0 '+W+' '+H+'" width="'+Math.min(W,190)+'" role="img" aria-label="Desenho do acorde '+ac.n+'" style="display:block;margin:4px auto">';
+ for(var i=0;i<n;i++){var x=x0+i*larg;s+='<line x1="'+x+'" y1="'+y0+'" x2="'+x+'" y2="'+(y0+alt*4)+'" stroke="#c4b5fd" stroke-width="2"/>';
+  s+='<text x="'+x+'" y="16" text-anchor="middle" font-size="15" font-weight="800" fill="'+(ac.c[i]<0?'#ec4899':'#7c3aed')+'">'+(ac.c[i]<0?'✕':ac.c[i]===0?'○':'')+'</text>';
+  s+='<text x="'+x+'" y="'+(y0+alt*4+13)+'" text-anchor="middle" font-size="11" font-weight="700" fill="#7c6a94">'+MUS[inst].cordas[i]+'</text>';}
+ for(var f=0;f<=4;f++){var y=y0+f*alt;s+='<line x1="'+x0+'" y1="'+y+'" x2="'+(x0+larg*(n-1))+'" y2="'+y+'" stroke="'+(f===0?'#2a0a4a':'#e7dcf7')+'" stroke-width="'+(f===0?5:2)+'"/>';}
+ for(var j=0;j<n;j++){if(ac.c[j]>0){var cx=x0+j*larg,cy=y0+(ac.c[j]-0.5)*alt;
+  s+='<circle cx="'+cx+'" cy="'+cy+'" r="12" fill="#ec4899"/><text x="'+cx+'" y="'+(cy+5)+'" text-anchor="middle" font-size="13" font-weight="900" fill="#fff">'+(ac.d[j]||'')+'</text>';}}
+ return s+'</svg>';
 }
-function lerPrint(input){
- var arq=input.files&&input.files[0];if(!arq)return;
- var img=new Image();
- img.onload=function(){
-  var max=900,esc2=Math.min(1,max/Math.max(img.width,img.height));
-  var c=document.createElement('canvas');c.width=Math.round(img.width*esc2);c.height=Math.round(img.height*esc2);
-  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-  printPendente=c.toDataURL('image/jpeg',0.82);URL.revokeObjectURL(img.src);render();
- };
- img.src=URL.createObjectURL(arq);
+var audioCtx=null;
+function ctxAudio(){if(!audioCtx){var AC=window.AudioContext||window.webkitAudioContext;if(AC)audioCtx=new AC()}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();return audioCtx}
+function tocarNota(freq,quando,dur){
+ var ac=ctxAudio();if(!ac)return;var t=quando||ac.currentTime;dur=dur||1.8;
+ var g=ac.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.5,t+0.015);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+ var f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=Math.min(6000,freq*8);
+ [[1,1],[2,0.45],[3,0.18],[4,0.07]].forEach(function(h){var o=ac.createOscillator();o.type='triangle';o.frequency.value=freq*h[0];var hg=ac.createGain();hg.gain.value=h[1];o.connect(hg);hg.connect(f);o.start(t);o.stop(t+dur+0.1)});
+ f.connect(g);g.connect(ac.destination);
 }
-function addGuardado(){
- var t=$('#gTitulo').value.trim(),link=$('#gLink').value.trim();
- if(!t&&!link&&!printPendente)return;
- S.guardados.unshift({id:Date.now(),titulo:t||'Sem título',link:link,tag:$('#gTag').value,nota:$('#gNota').value.trim(),img:printPendente||'',data:hoje()});
- printPendente='';save();render();
+function tocarCorda(inst,i){tocarNota(MUS[inst].freqs[i])}
+function tocarAcorde(inst,idx){
+ var ac=ctxAudio();if(!ac)return;var m=MUS[inst],a=m.acordes[idx],t=ac.currentTime+0.03;
+ a.c.forEach(function(casa,i){if(casa<0)return;tocarNota(m.freqs[i]*Math.pow(2,casa/12),t+i*0.07,2.2)});
 }
-function abrirLink(i){var l=S.guardados[i].link;if(l)window.open(l,'_blank','noopener')}
+function tocarTodas(inst){var ac=ctxAudio();if(!ac)return;var t=ac.currentTime+0.03;MUS[inst].freqs.forEach(function(f,i){tocarNota(f,t+i*0.45,1.6)})}
+/* Metrônomo leve */
+var metro={timer:null,bpm:70,batida:0,inst:null};
+function metroTick(){
+ var ac=ctxAudio();if(!ac)return;var forte=metro.batida%4===0;metro.batida++;
+ var o=ac.createOscillator(),g=ac.createGain();o.frequency.value=forte?1560:1040;
+ g.gain.setValueAtTime(0.35,ac.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,ac.currentTime+0.09);
+ o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+0.1);
+ var p=document.getElementById('metroPulso');if(p){p.style.transform='scale('+(forte?1.35:1.15)+')';p.style.background=forte?'#ec4899':'#a855f7';setTimeout(function(){if(p)p.style.transform='scale(1)'},110)}
+ var b=document.getElementById('metroConta');if(b)b.textContent=((metro.batida-1)%4)+1;
+}
+function metroAlternar(inst){
+ if(metro.timer){clearInterval(metro.timer);metro.timer=null;render();return}
+ metro.inst=inst;metro.batida=0;ctxAudio();metroTick();
+ metro.timer=setInterval(metroTick,60000/metro.bpm);render();
+}
+function metroBpm(v){metro.bpm=+v;var el=document.getElementById('metroBpmTxt');if(el)el.textContent=v+' bpm';if(metro.timer){clearInterval(metro.timer);metro.timer=setInterval(metroTick,60000/metro.bpm)}}
+function pararSons(){if(metro.timer){clearInterval(metro.timer);metro.timer=null}if(troca.timer){clearInterval(troca.timer);troca.timer=null}}
+/* Treino de troca de acordes */
+var troca={timer:null,restam:60,conta:0,inst:null,a:0,b:1};
+function trocaIniciar(inst){
+ var sa=document.getElementById('trocaA'),sb=document.getElementById('trocaB');
+ troca.inst=inst;troca.a=sa?+sa.value:0;troca.b=sb?+sb.value:1;troca.conta=0;troca.restam=60;
+ if(troca.timer)clearInterval(troca.timer);
+ troca.timer=setInterval(function(){troca.restam--;var el=document.getElementById('trocaTempo');if(el)el.textContent=troca.restam+'s';
+  if(troca.restam<=0){clearInterval(troca.timer);troca.timer=null;
+   var e=musEstado(inst);if(troca.conta>(e.melhorTroca||0)){e.melhorTroca=troca.conta;save()}
+   var r=document.getElementById('trocaResultado');if(r)r.innerHTML='⏰ Acabou! Você fez <b>'+troca.conta+' trocas</b>. Seu recorde: <b>'+(e.melhorTroca||0)+'</b>. Sem cobrança: o número de hoje é só pra você ver o de amanhã crescer.';
+   tocarNota(880);setTimeout(function(){tocarNota(1174.66)},220);
+  }},1000);
+ render();
+}
+function trocaContar(){if(!troca.timer)return;troca.conta++;var el=document.getElementById('trocaConta');if(el)el.textContent=troca.conta}
+function musIr(inst,sec){pararSons();musSec[inst]=sec;render();window.scrollTo(0,0)}
+function musFeito(inst,id){var e=musEstado(inst);e.feitos[id]=!e.feitos[id];save();render()}
+function musSalvarNotas(inst){musEstado(inst).notas=document.getElementById('musNotas').value;save();var m=document.getElementById('musNotasMsg');if(m)m.textContent='✅ Guardado.'}
+function listaPassos(itens){return itens.map(function(t){return '<div class="item">'+t+'</div>'}).join('')}
+function telaMusica(inst){
+ var m=MUS[inst],e=musEstado(inst),sec=musSec[inst],prog=musProgresso(inst);
+ var secoes=[['comecar','🌱 Começar'],['afinar','🎯 Afinar'],['acordes','🎼 Acordes'],['ritmos','🥁 Ritmos'],['troca','🔁 Trocar acordes'],['escalas','🎶 Escalas e dedilhado'],['musicas','🎵 Músicas'],['plano','📅 Plano de 28 dias'],['ferramentas','⏱️ Metrônomo']];
+ var cab='<section class="card"><h2>'+m.icone+' '+m.nome+'</h2><p>'+m.frase+'</p>'
+  +'<p class="mu">Plano de 28 dias: <b>'+prog.feitos+' de '+prog.total+' dias feitos</b> ('+prog.pct+'%)'+(e.melhorTroca?' · recorde de troca: <b>'+e.melhorTroca+' em 1 min</b>':'')+'</p>'
+  +'<div class="barra"><i style="width:'+prog.pct+'%"></i></div>'
+  +'<div class="chips">'+secoes.map(function(s){return '<button class="chip '+(sec===s[0]?'on':'')+'" onclick="musIr(\''+inst+'\',\''+s[0]+'\')">'+s[1]+'</button>'}).join('')+'</div></section>';
+ var corpo='';
+ if(sec==='comecar'){
+  corpo='<section class="card"><h2>🌱 Conhecendo seu '+m.nome.toLowerCase()+'</h2>'
+  +m.partes.map(function(p){return '<div class="item"><b>'+p[0]+'</b><div class="mu">'+p[1]+'</div></div>'}).join('')+'</section>'
+  +'<section class="card"><h2>🧘 Postura e mãos</h2>'+listaPassos(m.postura)+'</section>'
+  +'<section class="card"><h2>🔤 Lendo cifras</h2>'+listaPassos(m.cifras)+'</section>'
+  +'<section class="card"><h2>📜 Lendo tablatura</h2>'+listaPassos(m.tab)+'<pre class="tab">'+esc(m.tabExemplo)+'</pre><p class="mu">Toca devagar, uma nota por vez. Errar faz parte — volta uma nota e segue.</p></section>';
+ }else if(sec==='afinar'){
+  corpo='<section class="card"><h2>🎯 Afinar com som de referência</h2>'+listaPassos(m.afinar)
+  +'<p class="mu"><b>Sinceridade:</b> isto é um som de referência gerado no seu aparelho (funciona offline), pra você comparar de ouvido. Não é afinador por microfone — esse eu não prometo, porque no navegador ele erra demais e ia te deixar mais confusa que ajudada. Comparar de ouvido, aliás, treina seu ouvido de verdade.</p>'
+  +m.nomesCordas.map(function(n,i){return '<div class="item"><div class="row" style="flex-wrap:nowrap;align-items:center"><span style="flex:2"><b>'+n+'</b></span><button class="s" style="flex:1" onclick="tocarCorda(\''+inst+'\','+i+')">▶ Ouvir</button></div></div>'}).join('')
+  +'<button onclick="tocarTodas(\''+inst+'\')">▶ Ouvir todas as cordas, uma por vez</button></section>';
+ }else if(sec==='acordes'){
+  corpo='<section class="card"><h2>🎼 Acordes básicos</h2><p class="mu">Bolinha com número = dedo (1 indicador, 2 médio, 3 anelar, 4 mindinho). ○ corda solta, ✕ não toca. Toca em “Ouvir” pra conferir se o seu soou igual — som gerado no aparelho, offline.</p>'
+  +'<div class="gradeAcordes">'+m.acordes.map(function(a,i){
+    return '<div class="acorde"><div class="acordeNome">'+a.n+'</div><div class="mu" style="text-align:center">'+a.nome+'</div>'+diagrama(inst,a)
+    +'<p class="mu">'+a.dica+'</p><button class="ghost s" onclick="tocarAcorde(\''+inst+'\','+i+')">▶ Ouvir o '+a.n+'</button>'
+    +'<label class="mu" style="display:block;margin-top:8px"><input type="checkbox" '+(e.feitos['acorde-'+a.n]?'checked':'')+' onchange="musFeito(\''+inst+'\',\'acorde-'+a.n+'\')"> já sei montar</label></div>';
+   }).join('')+'</div></section>';
+ }else if(sec==='ritmos'){
+  corpo='<section class="card"><h2>🥁 Batidas e ritmos</h2><p class="mu">↓ = batida pra baixo, ↑ = pra cima. A mão direita nunca para: ela é um pêndulo, mesmo quando não encosta nas cordas.</p>'
+  +m.ritmos.map(function(r,i){return '<div class="item"><b>'+r[0]+'</b><div class="mu">'+r[1]+'</div><label class="mu"><input type="checkbox" '+(e.feitos['ritmo'+i]?'checked':'')+' onchange="musFeito(\''+inst+'\',\'ritmo'+i+'\')"> já treinei</label></div>'}).join('')
+  +'<p class="mu">Treina cada batida primeiro abafando as cordas com a mão esquerda (só o ritmo, sem acorde), depois com um acorde só, e só então trocando.</p></section>';
+ }else if(sec==='troca'){
+  var opcoes=function(sel){return m.acordes.map(function(a,i){return '<option value="'+i+'"'+(i===sel?' selected':'')+'>'+a.n+'</option>'}).join('')};
+  corpo='<section class="card"><h2>🔁 Treino de troca de acordes</h2>'
+  +'<p>É aqui que a mágica acontece: escolher dois acordes e trocar sem parar por 1 minuto, contando cada troca limpa. Começa devagar — troca limpa vale mais que troca rápida e suja.</p>'
+  +listaPassos(['Monta o primeiro acorde, bate uma vez pra conferir o som.','Troca pro segundo sem olhar pra mão direita — os olhos ficam na mão esquerda no começo, depois nem nela.','Procura o “dedo âncora”: dedo que fica no mesmo lugar nos dois acordes não sai do lugar (ex.: no violão, Am → C o indicador fica).','Se travar, diminui o ritmo, não a qualidade. O contador é pra você, não contra você.'])
+  +'<div class="row"><select id="trocaA">'+opcoes(troca.inst===inst?troca.a:0)+'</select><span style="flex:0;font-weight:900">↔</span><select id="trocaB">'+opcoes(troca.inst===inst?troca.b:1)+'</select></div>'
+  +'<div class="contador" id="trocaConta">'+(troca.timer&&troca.inst===inst?troca.conta:0)+'</div><p class="mu" style="text-align:center">trocas · tempo: <b id="trocaTempo">'+(troca.timer&&troca.inst===inst?troca.restam:60)+'s</b>'+(e.melhorTroca?' · seu recorde: <b>'+e.melhorTroca+'</b>':'')+'</p>'
+  +'<div class="row"><button onclick="trocaIniciar(\''+inst+'\')">▶ Começar 1 minuto</button><button class="ghost" onclick="trocaContar()">+1 troca limpa</button></div>'
+  +'<p class="mu" id="trocaResultado">Aperta “Começar”, troca de acorde e toca em “+1 troca limpa” a cada troca que sair bonitinha.</p></section>';
+ }else if(sec==='escalas'){
+  corpo='<section class="card"><h2>🎶 Escalas</h2>'+m.escalas.map(function(s,i){return '<div class="item"><b>'+s[0]+'</b><div class="mu">'+s[1]+'</div><label class="mu"><input type="checkbox" '+(e.feitos['escala'+i]?'checked':'')+' onchange="musFeito(\''+inst+'\',\'escala'+i+'\')"> já treinei</label></div>'}).join('')+'</section>'
+  +'<section class="card"><h2>🤲 Dedilhado</h2>'+listaPassos(inst==='violao'
+    ?['Polegar (P) cuida das cordas 6, 5 e 4; indicador (i) da 3ª, médio (m) da 2ª, anelar (a) da 1ª. Cada dedo tem sua corda: não precisa caçar.','Padrão mãe: P – i – m – a – m – i, repetindo. No Am, o polegar vai na 5ª solta; no C, na 5ª casa 3; no G, na 6ª casa 3.','Unha um tiquinho comprida na mão direita dá brilho; sem unha, som mais macio. Os dois estão certos.','Treina o padrão num acorde só até a mão ir sozinha; depois troca o acorde sem parar o padrão.']
+    :['Polegar desce corda por corda (4ª, 3ª, 2ª, 1ª) e volta subindo — no C já vira musiquinha.','Depois: polegar na 4ª, indicador na 3ª, médio na 2ª, anelar na 1ª, e volta. Um dedo por corda.','Padrão cantiga: 4ª – 3ª – 2ª – 1ª – 2ª – 3ª, repetindo, trocando C → Am → F → G7.','Leveza: no ukulele, dedilhado forte demais desafina a nota. Toca como quem faz carinho.'])
+  +'</section>';
+ }else if(sec==='musicas'){
+  corpo='<section class="card"><h2>🎵 Músicas e progressões pra praticar</h2><p class="mu">Só domínio público, folclore e progressões genéricas — que são justamente as que destravam centenas de músicas que você já conhece de ouvido.</p>'
+  +m.musicas.map(function(s,i){return '<div class="item"><b>'+s[0]+'</b><div class="mu">'+s[1]+'</div><label class="mu"><input type="checkbox" '+(e.feitos['musica'+i]?'checked':'')+' onchange="musFeito(\''+inst+'\',\'musica'+i+'\')"> já toquei</label></div>'}).join('')
+  +'<p class="mu">Dica de ouro: música nova se aprende em pedaços de 2 acordes. Junta os pedaços depois. E tocar junto com a gravação original, mesmo errando, ensina ritmo como nada.</p></section>';
+ }else if(sec==='plano'){
+  corpo='<section class="card"><h2>📅 Plano de 28 dias — '+m.nome+'</h2>'
+  +'<p class="mu">10 a 15 minutinhos por dia. Pulou um dia? Não dobra no outro: só continua de onde parou. O progresso fica salvo no aparelho e sincroniza com sua conta igual ao resto do Cantinho.</p>'
+  +'<div class="barra"><i style="width:'+prog.pct+'%"></i></div><p class="mu">'+prog.feitos+' de '+prog.total+' dias ('+prog.pct+'%)</p>'
+  +m.plano.map(function(d,i){var sem=Math.floor(i/7)+1;
+    return (i%7===0?'<h3>Semana '+sem+'</h3>':'')
+    +'<div class="item"><label><input type="checkbox" '+(e.feitos['dia'+i]?'checked':'')+' onchange="musFeito(\''+inst+'\',\'dia'+i+'\')"> <b class="'+(e.feitos['dia'+i]?'feito':'')+'">Dia '+(i+1)+'</b></label><div class="mu">'+d+'</div></div>';
+   }).join('')+'</section>'
+  +'<section class="card"><h2>📝 Minhas anotações de '+m.nome.toLowerCase()+'</h2><textarea id="musNotas" placeholder="Ex.: o G ainda trava, dedo anelar doendo menos, música que quero aprender...">'+esc(e.notas||'')+'</textarea><button onclick="musSalvarNotas(\''+inst+'\')">Guardar anotação</button><p class="mu" id="musNotasMsg"></p></section>';
+ }else if(sec==='ferramentas'){
+  corpo='<section class="card"><h2>⏱️ Metrônomo</h2><p class="mu">Gerado no aparelho, funciona offline. Começa em 60 bpm: devagar e certo vence rápido e torto.</p>'
+  +'<div id="metroPulso" style="width:74px;height:74px;border-radius:50%;background:#a855f7;margin:12px auto;transition:transform .1s"></div>'
+  +'<div class="big" style="text-align:center" id="metroConta">1</div>'
+  +'<label class="mu">Velocidade: <b id="metroBpmTxt">'+metro.bpm+' bpm</b></label>'
+  +'<input type="range" min="40" max="160" value="'+metro.bpm+'" oninput="metroBpm(this.value)" style="padding:0">'
+  +'<button onclick="metroAlternar(\''+inst+'\')">'+(metro.timer?'⏹ Parar o metrônomo':'▶ Ligar o metrônomo')+'</button>'
+  +'<p class="mu">O clique mais agudo marca o tempo 1 de cada compasso de 4. Se você se perder, para, respira e recomeça mais devagar — todo músico faz isso, todo dia.</p></section>'
+  +'<section class="card"><h2>🎯 Afinador de referência</h2><p class="mu">Os sons das cordas soltas ficam na aba “Afinar”. Sem microfone e sem promessa milagrosa: referência honesta, offline, e seu ouvido ficando cada vez melhor.</p><button class="ghost" onclick="musIr(\''+inst+'\',\'afinar\')">Ir pra afinação</button></section>'
+  +'<section class="card"><h2>🔔 Lembrete de praticar</h2><p class="mu">Quer um aviso no horário que você escolher pra pegar o '+m.nome.toLowerCase()+'? Fica na página inicial, em “Avisos”, junto com os avisos de conta vencendo.</p><button class="ghost" onclick="go(\'inicio\')">Ir pra página inicial</button></section>';
+ }
+ return cab+corpo;
+}
+/* ===== Avisos (notificação com vibração, igual ao VivaBem) ===== */
+function avisosEstado(){if(!S.avisos||typeof S.avisos!=='object')S.avisos={praticaAtivo:false,praticaHora:'19:30',dinheiroAtivo:true};return S.avisos}
+function permissaoAviso(){return ('Notification' in window)?Notification.permission:'sem-suporte'}
+async function pedirPermissaoAviso(){
+ if(!('Notification' in window)){render();return}
+ try{await Notification.requestPermission()}catch(e){}
+ render();
+}
+async function mostrarAviso(titulo,corpo,tag){
+ if(permissaoAviso()!=='granted')return false;
+ var opcoes={body:corpo,icon:'icon-192.png',badge:'icon-192.png',vibrate:[200,100,200],tag:tag||'cantinho',renotify:true,data:{url:'./'}};
+ try{
+  var reg=('serviceWorker' in navigator)?await navigator.serviceWorker.getRegistration():null;
+  if(reg&&reg.showNotification){await reg.showNotification(titulo,opcoes);return true}
+ }catch(e){}
+ try{new Notification(titulo,opcoes);return true}catch(e){return false}
+}
+async function testarAviso(){
+ if(permissaoAviso()!=='granted'){await pedirPermissaoAviso()}
+ if(permissaoAviso()==='granted'){await mostrarAviso('🌸 Cantinho da Flávia','Funcionou! É assim que o aviso chega, com vibração. Toca nele pra voltar pro app.','cantinho-teste')}
+ else render();
+}
+function salvarAvisos(){
+ var a=avisosEstado();
+ a.praticaAtivo=!!document.getElementById('avPratica').checked;
+ a.praticaHora=document.getElementById('avHora').value||'19:30';
+ a.dinheiroAtivo=!!document.getElementById('avDinheiro').checked;
+ save();render();
+}
+function avisoLocal(chave){try{return JSON.parse(localStorage.getItem('cantinho-avisos-local')||'{}')[chave]}catch(e){return null}}
+function marcarAvisoLocal(chave){try{var o=JSON.parse(localStorage.getItem('cantinho-avisos-local')||'{}');o[chave]=hoje();localStorage.setItem('cantinho-avisos-local',JSON.stringify(o))}catch(e){}}
+function verificarAvisos(){
+ var a=avisosEstado();if(permissaoAviso()!=='granted')return;
+ var agora=new Date(),hh=String(agora.getHours()).padStart(2,'0')+':'+String(agora.getMinutes()).padStart(2,'0');
+ if(a.praticaAtivo&&hh===a.praticaHora&&avisoLocal('pratica')!==hoje()){
+  marcarAvisoLocal('pratica');
+  mostrarAviso('🎸 Hora de praticar, Fānghuá','10 minutinhos de violão ou ukulele já fazem o dia render. Sem cobrança: hoje pode ser só um acorde.','cantinho-pratica');
+ }
+ if(a.dinheiroAtivo){
+  var amanha=new Date(agora.getTime()+86400000);
+  var isoAmanha=amanha.getFullYear()+'-'+String(amanha.getMonth()+1).padStart(2,'0')+'-'+String(amanha.getDate()).padStart(2,'0');
+  S.contas.forEach(function(c){
+   if(c.pago||!c.venc)return;
+   var quando=c.venc===hoje()?'vence hoje':c.venc===isoAmanha?'vence amanhã':null;
+   if(!quando)return;
+   var chave='conta-'+(c.id||c.nome)+'-'+c.venc;
+   if(avisoLocal(chave)===hoje())return;
+   marcarAvisoLocal(chave);
+   mostrarAviso('💰 Conta '+quando+': '+c.nome,moeda(c.valor)+' · vence '+fmtData(c.venc)+'. Toca pra abrir o Dinheiro do mês.','cantinho-'+chave);
+  });
+ }
+}
+function telaAvisos(){
+ var a=avisosEstado(),p=permissaoAviso();
+ var estadoPerm=p==='granted'?'✅ Permissão de notificações ativada neste aparelho.'
+  :p==='denied'?'🚫 A permissão está bloqueada neste aparelho. No Redmi: Configurações → Apps → Cantinho (ou Chrome) → Notificações → ativar. Depois volta aqui e toca em testar.'
+  :p==='sem-suporte'?'Este navegador não mostra notificações. Abrindo o Cantinho pelo Chrome do celular, funciona.'
+  :'Ainda falta ativar a permissão de notificações neste aparelho.';
+ return '<section class="card"><h2>🔔 Avisos no aparelho</h2>'
+ +'<p class="mu">'+estadoPerm+'</p>'
+ +(p!=='granted'&&p!=='sem-suporte'?'<button onclick="pedirPermissaoAviso()">Ativar notificações</button>':'')
+ +'<div class="item"><label><input type="checkbox" id="avPratica" '+(a.praticaAtivo?'checked':'')+' onchange="salvarAvisos()"> <b>🎸 Lembrar de praticar violão/ukulele</b></label>'
+ +'<label class="mu" style="display:block;margin-top:10px">Horário do lembrete</label><input id="avHora" type="time" value="'+esc(a.praticaHora||'19:30')+'" onchange="salvarAvisos()"></div>'
+ +'<div class="item"><label><input type="checkbox" id="avDinheiro" '+(a.dinheiroAtivo?'checked':'')+' onchange="salvarAvisos()"> <b>💰 Avisar conta vencendo</b></label>'
+ +'<div class="mu">Avisa no dia do vencimento e na véspera, das contas não pagas do Dinheiro do mês.</div></div>'
+ +'<button class="ghost" onclick="testarAviso()">Testar aviso agora</button>'
+ +'<p class="mu"><b>Limite, com sinceridade:</b> o aviso chega com vibração e tocar nele volta pro Cantinho — igual ao VivaBem — enquanto o app está aberto ou em segundo plano. Se você fechar o app de vez, tirando ele dos recentes, ele <b>não acorda sozinho</b>: pra isso precisaria de um servidor de push (Firebase Blaze), que a gente não usa. Então, pra receber o lembrete, deixa o Cantinho aberto em segundo plano, sem tirar dos recentes.</p></section>';
+}
+setInterval(verificarAvisos,30000);
+setTimeout(verificarAvisos,4000);
+
 function moeda(v){return 'R$ '+Number(v||0).toFixed(2).replace('.',',')}
 function parseValor(t){return parseFloat(String(t||'').replace(/\./g,'').replace(',','.'))||0}
 
@@ -308,7 +496,9 @@ function telaDinheiro(){
  var contasMes=S.contas.filter(function(c){return (c.venc||'').slice(0,7)===mes});
  var totalContas=contasMes.reduce(function(a,c){return a+c.valor},0);
  var falta=contasMes.filter(function(c){return !c.pago}).reduce(function(a,c){return a+c.valor},0);
- var sobrou=entrou-totalContas;
+ var saidasMes=(S.saidas||[]).filter(function(s){return (s.data||'').slice(0,7)===mes});
+ var totalSaidas=saidasMes.reduce(function(a,s){return a+s.valor},0);
+ var sobrou=entrou-totalContas-totalSaidas;
  var contas=S.contas.length?S.contas.map(function(c,i){return{c:c,i:i}}).sort(function(a,b){return (a.c.venc||'')<(b.c.venc||'')?-1:1}).map(function(x){var c=x.c;
   var vencida=!c.pago&&c.venc&&c.venc<hoje();
   return '<div class="item"><label><input type="checkbox" style="width:auto" '+(c.pago?'checked':'')+' onchange="pagarConta('+x.i+')"> <b class="'+(c.pago?'feito':'')+'">'+esc(c.nome)+'</b></label>'
@@ -321,13 +511,23 @@ function telaDinheiro(){
  var entradas=S.entradas.length?S.entradas.map(function(e,i){
   return '<div class="item"><b>'+esc(e.nome)+'</b><span class="tag">'+moeda(e.valor)+'</span><div class="mu">'+fmtData(e.data)+'</div><button class="ghost s" onclick="apagar(\'entradas\','+i+')">Apagar</button></div>';
  }).join(''):vazio('Nenhuma entrada anotada ainda.');
+ var saidasHtml=(S.saidas&&S.saidas.length)?S.saidas.map(function(s,i){return{s:s,i:i}}).sort(function(a,b){return (a.s.data||'')<(b.s.data||'')?1:-1}).map(function(x){var s=x.s;
+  return '<div class="item"><b>'+esc(s.nome)+'</b><span class="tag">'+moeda(s.valor)+'</span>'+(s.categoria?'<span class="tag repete">'+esc(s.categoria)+'</span>':'')
+  +'<div class="mu">'+fmtData(s.data)+'</div>'
+  +'<div class="row"><button class="ghost s" onclick="editarSaida('+x.i+')">Editar</button><button class="ghost s" onclick="apagar(\'saidas\','+x.i+')">Apagar</button></div></div>';
+ }).join(''):vazio('Nenhuma saída anotada ainda 🛍️<br>Anota aqui o gastinho do dia a dia pra ver pra onde o dinheiro vai.');
  return '<section class="card"><h2>💰 Dinheiro do mês</h2>'
- +'<p class="mu" style="text-align:center">Quanto sobrou este mês</p><div class="saldo">'+moeda(sobrou)+'</div>'
+ +'<p class="mu" style="text-align:center">💰 Saldo do mês</p><div class="saldo">'+moeda(sobrou)+'</div>'
  +'<div class="item">🌸 Entrou: <b>'+moeda(entrou)+'</b></div>'
  +'<div class="item">🧾 Contas do mês: <b>'+moeda(totalContas)+'</b></div>'
- +'<div class="item">📌 Ainda falta pagar: <b>'+moeda(falta)+'</b></div></section>'
+ +'<div class="item">🛍️ Saídas do mês: <b>'+moeda(totalSaidas)+'</b></div>'
+ +'<div class="item">📌 Ainda falta pagar de contas: <b>'+moeda(falta)+'</b></div>'
+ +'<p class="mu">Saldo = o que entrou − contas do mês − saídas do mês.</p></section>'
  +'<section class="card"><h2>🧾 Contas a pagar</h2>'+contas
  +formConta()+'</section>'
+ +'<section class="card"><h2>🛍️ Saídas do dia a dia</h2>'
+ +'<p class="mu">Total de saídas deste mês: <b>'+moeda(totalSaidas)+'</b> ('+saidasMes.length+(saidasMes.length===1?' saída':' saídas')+')</p>'
+ +saidasHtml+formSaida()+'</section>'
  +'<section class="card"><h2>🌸 Entradas</h2>'+entradas
  +'<input id="entNome" placeholder="Entrada (ex.: salário)"><div class="row"><input id="entValor" inputmode="decimal" placeholder="Valor"><input id="entData" type="date" value="'+hoje()+'"></div>'
  +'<button onclick="addEntrada()">Adicionar entrada</button></section>';
@@ -353,9 +553,28 @@ function addConta(){
 }
 function pagarConta(i){S.contas[i].pago=!S.contas[i].pago;gerarRepeticoes();save();render()}
 function addEntrada(){var n=$('#entNome').value.trim();if(!n)return;S.entradas.unshift({nome:n,valor:parseValor($('#entValor').value),data:$('#entData').value||hoje()});save();render()}
+var CATS_SAIDA=['Mercado','Transporte','Saúde','Casa','Lazer','Cachorro','Outros'];
+function formSaida(){
+ var ed=editandoSaida>=0&&S.saidas?S.saidas[editandoSaida]:null;
+ return '<h3>'+(ed?'✏️ Editar saída':'➕ Nova saída')+'</h3>'
+ +'<input id="saidaNome" placeholder="Descrição (ex.: mercado, ônibus, farmácia)" value="'+(ed?esc(ed.nome):'')+'">'
+ +'<div class="row"><input id="saidaValor" inputmode="decimal" placeholder="Valor (ex.: 45,90)" value="'+(ed?String(ed.valor).replace('.',','):'')+'"><input id="saidaData" type="date" value="'+(ed?esc(ed.data||hoje()):hoje())+'"></div>'
+ +'<select id="saidaCat">'+CATS_SAIDA.map(function(c){return '<option'+(ed&&ed.categoria===c?' selected':'')+'>'+c+'</option>'}).join('')+'</select>'
+ +'<div class="row"><button onclick="addSaida()">'+(ed?'Salvar saída':'Adicionar saída')+'</button>'
+ +(ed?'<button class="ghost" onclick="editandoSaida=-1;render()">Cancelar</button>':'')+'</div>';
+}
+function editarSaida(i){editandoSaida=i;render();var el=document.getElementById('saidaNome');if(el)el.focus()}
+function addSaida(){
+ var n=$('#saidaNome').value.trim();if(!n)return;
+ if(!S.saidas)S.saidas=[];
+ var dados={nome:n,valor:parseValor($('#saidaValor').value),data:$('#saidaData').value||hoje(),categoria:$('#saidaCat').value};
+ if(editandoSaida>=0&&S.saidas[editandoSaida]){Object.assign(S.saidas[editandoSaida],dados);editandoSaida=-1}
+ else S.saidas.unshift(Object.assign({id:Date.now()},dados));
+ save();render();
+}
 function render(){
  renderNav();
- var telas={inicio:telaInicio,croche:telaCroche,receitas:telaReceitas,compras:telaCompras,cachorro:telaCachorro,guardados:telaGuardados,dinheiro:telaDinheiro};
+ var telas={inicio:telaInicio,violao:function(){return telaMusica('violao')},ukulele:function(){return telaMusica('ukulele')},compras:telaCompras,cachorro:telaCachorro,dinheiro:telaDinheiro};
  $('#app').innerHTML=telas[tab]();
  if(tab==='inicio'&&window.fbRender)window.fbRender();
 }

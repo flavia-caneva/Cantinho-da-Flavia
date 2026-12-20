@@ -1,7 +1,9 @@
-/* Cantinho da Flávia 1.4 — offline de verdade.
+/* Cantinho da Flávia 2.0 — offline de verdade + avisos com vibração.
    Guarda o app inteiro no aparelho na primeira visita com internet.
-   Depois, todas as telas abrem sem internet; só a nuvem espera. */
-const CACHE='cantinho-da-flavia-v5';
+   Depois, todas as telas abrem sem internet; só a nuvem espera.
+   Avisos: chegam com o app aberto ou em segundo plano; tocar volta pro app.
+   Fechado de vez (fora dos recentes), não acorda sozinho sem servidor de push. */
+const CACHE='cantinho-da-flavia-v6';
 const ARQUIVOS=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','inicio.jpg'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(CACHE).then(c=>Promise.all(
@@ -12,6 +14,13 @@ self.addEventListener('activate',e=>{
   e.waitUntil(caches.keys()
     .then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k))))
     .then(()=>self.clients.claim()));
+});
+self.addEventListener('notificationclick',e=>{
+  e.notification.close();
+  e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(lista=>{
+    for(const c of lista){if('focus' in c)return c.focus()}
+    if(clients.openWindow)return clients.openWindow('./');
+  }));
 });
 self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET')return;
