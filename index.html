@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.0">
+<meta name="app-version" content="2.1">
 <meta name="theme-color" content="#f3eafd">
 <title>Cantinho da Flávia</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -89,7 +89,7 @@ function go(t){if(window.pararSons)pararSons();tab=t;fecharGaveta();render();win
 function abrirGaveta(){$('#veu').style.display='block';$('#gaveta').classList.add('aberta')}
 function fecharGaveta(){var v=$('#veu'),g=$('#gaveta');if(v)v.style.display='none';if(g)g.classList.remove('aberta')}
 function vazio(msg){return '<div class="vazio">'+msg+'</div>'}
-function renderNav(){$('#gaveta').innerHTML='<button class="fechar" aria-label="Fechar menu" onclick="fecharGaveta()">✕</button><h2>🌸 Cantinho da Flávia</h2><p class="mu">Tudo aqui nos três pontinhos ⋯</p>'+ABAS.map(function(a){return '<button class="itemMenu '+(tab===a[0]?'on':'')+'" onclick="go(\''+a[0]+'\')"><span class="ic">'+a[1]+'</span>'+a[2]+'</button>'}).join('')+'<p class="mu" style="margin-top:14px">Versão 2.0 · funciona sem internet depois de abrir uma vez com internet</p>'}
+function renderNav(){$('#gaveta').innerHTML='<button class="fechar" aria-label="Fechar menu" onclick="fecharGaveta()">✕</button><h2>🌸 Cantinho da Flávia</h2><p class="mu">Tudo aqui nos três pontinhos ⋯</p>'+ABAS.map(function(a){return '<button class="itemMenu '+(tab===a[0]?'on':'')+'" onclick="go(\''+a[0]+'\')"><span class="ic">'+a[1]+'</span>'+a[2]+'</button>'}).join('')+'<p class="mu" style="margin-top:14px">Versão 2.1 · funciona sem internet depois de abrir uma vez com internet</p>'}
 function pontinhosFerias(feitos){var h='<div class="pontinhos">';for(var i=0;i<15;i++)h+='<i class="'+(i<feitos?'on':'')+'"></i>';return h+'</div>'}
 function feriasTexto(){
  var ini=new Date(2026,11,21),fim=new Date(2027,0,4),agora=new Date();agora.setHours(0,0,0,0);
@@ -229,21 +229,80 @@ function diagrama(inst,ac){
   s+='<circle cx="'+cx+'" cy="'+cy+'" r="12" fill="#ec4899"/><text x="'+cx+'" y="'+(cy+5)+'" text-anchor="middle" font-size="13" font-weight="900" fill="#fff">'+(ac.d[j]||'')+'</text>';}}
  return s+'</svg>';
 }
-var audioCtx=null;
-function ctxAudio(){if(!audioCtx){var AC=window.AudioContext||window.webkitAudioContext;if(AC)audioCtx=new AC()}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();return audioCtx}
-function tocarNota(freq,quando,dur){
- var ac=ctxAudio();if(!ac)return;var t=quando||ac.currentTime;dur=dur||1.8;
- var g=ac.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.5,t+0.015);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
- var f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=Math.min(6000,freq*8);
- [[1,1],[2,0.45],[3,0.18],[4,0.07]].forEach(function(h){var o=ac.createOscillator();o.type='triangle';o.frequency.value=freq*h[0];var hg=ac.createGain();hg.gain.value=h[1];o.connect(hg);hg.connect(f);o.start(t);o.stop(t+dur+0.1)});
- f.connect(g);g.connect(ac.destination);
-}
-function tocarCorda(inst,i){tocarNota(MUS[inst].freqs[i])}
+var audioCtx=null,masterAudio=null;
+function ctxAudio(){
+ if(!audioCtx){var AC=window.AudioContext||window.webkitAudioContext;if(AC)audioCtx=new AC();
+  if(audioCtx){masterAudio=audioCtx.createGain();masterAudio.gain.value=0.9;
+   var comp=audioCtx.createDynamicsCompressor();
+   comp.threshold.value=-18;comp.knee.value=24;comp.ratio.value=8;comp.attack.value=0.003;comp.release.value=0.25;
+   masterAudio.connect(comp);comp.connect(audioCtx.destination)}}
+ if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();return audioCtx}
+/* Corda dedilhada (Karplus-Strong): sem arquivo de áudio, tudo gerado no aparelho.
+   Um ruído curtinho (o "plim" do dedo) entra numa linha de atraso do tamanho de
+   um período da nota e fica circulando, perdendo um pouquinho a cada volta —
+   igualzinho a uma corda de verdade vibrando e apagando aos poucos.
+   O buffer de cada nota é pré-renderizado uma vez e guardado em cache. */
+var TIMBRE_CORDA={
+ /* violão: mais encorpado (ataque mais macio) e sustentado */
+ violao:{t60base:7.5,t60queda:260,t60min:4.8,t60max:7.0,brilho:1500,pick:0.16,lowpass:4800},
+ /* ukulele: nylon, mais brilhante e curto */
+ ukulele:{t60base:5.2,t60queda:800,t60min:3.6,t60max:4.6,brilho:2600,pick:0.12,lowpass:7500}};
+var cacheCordas={},ordemCacheCordas=[];
+function bufferCorda(freq,dur,inst){
+ var ac=ctxAudio();if(!ac||!freq||freq<=0)return null;
+ if(!TIMBRE_CORDA[inst])inst='violao';dur=dur||3;
+ var chave=inst+'|'+freq.toFixed(2)+'|'+dur.toFixed(2);
+ if(cacheCordas[chave])return cacheCordas[chave];
+ var tim=TIMBRE_CORDA[inst],sr=ac.sampleRate,total=Math.max(1,Math.round(dur*sr));
+ var buf=ac.createBuffer(1,total,sr),dados=buf.getChannelData(0);
+ var periodo=sr/freq,N=Math.max(2,Math.round(periodo));
+ /* excitação: ruído de um período, com semente fixa pra nota soar sempre igual */
+ var exc=new Float32Array(N),semente=((Math.round(freq*100)^(inst==='ukulele'?0x9e37:0x51f7))>>>0)||1,i,volta;
+ for(i=0;i<N;i++){semente=(semente*1664525+1013904223)>>>0;exc[i]=semente/4294967296*2-1}
+ /* posição do dedo: subtrai uma cópia atrasada (some com alguns harmônicos, como na corda real) */
+ var atrasoPick=Math.max(1,Math.round(N*tim.pick)),bruto=new Float32Array(N);
+ for(i=0;i<N;i++)bruto[i]=exc[i]-0.55*exc[(i-atrasoPick+N)%N];
+ /* amacia o ataque (violão mais macio, ukulele mais brilhante), circulando pra não dar clique na emenda */
+ var alfa=1-Math.exp(-2*Math.PI*tim.brilho/sr),y=0;
+ for(volta=0;volta<3;volta++)for(i=0;i<N;i++){y+=alfa*(bruto[i]-y);bruto[i]=y}
+ var media=0;for(i=0;i<N;i++)media+=bruto[i];media/=N;
+ for(i=0;i<Math.min(total,N+2);i++)dados[i]=bruto[i%N]-media;
+ /* realimentação com atraso fracionário: afinação certa mesmo fora do período inteiro.
+    Coeficientes = média de vizinhas (o amortecimento natural dos agudos da corda). */
+ var D=periodo-0.5,n0=Math.floor(D),frac=D-n0;
+ var c0=0.5*(1-frac),c1=0.5,c2=0.5*frac;
+ /* tempo pra apagar 60 dB: corda grave do violão canta mais tempo que a do ukulele */
+ var t60=Math.min(tim.t60max,Math.max(tim.t60min,tim.t60base-freq/tim.t60queda));
+ var damp=Math.exp(-6.907755/(freq*t60))/Math.cos(Math.PI*freq/sr);
+ if(damp>0.9995)damp=0.9995;
+ for(i=N+2;i<total;i++)dados[i]=damp*(c0*dados[i-n0]+c1*dados[i-n0-1]+c2*dados[i-n0-2]);
+ /* volume igual pra toda nota + pontinha de fade pra não clicar no fim */
+ var pico=0;for(i=0;i<total;i++){var av=Math.abs(dados[i]);if(av>pico)pico=av}
+ var escala=pico>0?0.92/pico:0,fade=Math.min(total,Math.round(0.09*sr));
+ for(i=0;i<total;i++){dados[i]*=escala;if(i>=total-fade)dados[i]*=(total-i)/fade}
+ cacheCordas[chave]=buf;ordemCacheCordas.push(chave);
+ if(ordemCacheCordas.length>48)delete cacheCordas[ordemCacheCordas.shift()];
+ return buf}
+function tocarNota(freq,quando,dur,inst,ganho){
+ var ac=ctxAudio();if(!ac)return null;var t=quando||ac.currentTime;dur=dur||1.1;
+ if(!TIMBRE_CORDA[inst])inst='violao';
+ var buf=bufferCorda(freq,dur,inst);if(!buf)return null;
+ var fonte=ac.createBufferSource();fonte.buffer=buf;
+ var filtro=ac.createBiquadFilter();filtro.type='lowpass';filtro.frequency.value=TIMBRE_CORDA[inst].lowpass;filtro.Q.value=0.4;
+ var g=ac.createGain();g.gain.value=(ganho==null?0.85:ganho);
+ fonte.connect(filtro);filtro.connect(g);g.connect(masterAudio);
+ fonte.start(t);return buf}
+/* corda solta de afinação: tempo de sobra pra comparar de ouvido (~3 s audível no violão) */
+function tocarCorda(inst,i){tocarNota(MUS[inst].freqs[i],null,inst==='ukulele'?3.0:3.8,inst,inst==='ukulele'?0.8:0.9)}
 function tocarAcorde(inst,idx){
  var ac=ctxAudio();if(!ac)return;var m=MUS[inst],a=m.acordes[idx],t=ac.currentTime+0.03;
- a.c.forEach(function(casa,i){if(casa<0)return;tocarNota(m.freqs[i]*Math.pow(2,casa/12),t+i*0.07,2.2)});
+ var notas=a.c.filter(function(casa){return casa>=0}).length||1;
+ var ganho=0.88/Math.sqrt(notas),pos=0; /* várias cordas juntas sem estourar (compressor ajuda) */
+ a.c.forEach(function(casa,i){if(casa<0)return;
+  tocarNota(m.freqs[i]*Math.pow(2,casa/12),t+pos*(inst==='ukulele'?0.045:0.06),inst==='ukulele'?2.6:3.4,inst,ganho);pos++});
 }
-function tocarTodas(inst){var ac=ctxAudio();if(!ac)return;var t=ac.currentTime+0.03;MUS[inst].freqs.forEach(function(f,i){tocarNota(f,t+i*0.45,1.6)})}
+function tocarTodas(inst){var ac=ctxAudio();if(!ac)return;var t=ac.currentTime+0.03;
+ MUS[inst].freqs.forEach(function(f,i){tocarNota(f,t+i*(inst==='ukulele'?0.5:0.6),inst==='ukulele'?2.4:3.0,inst,0.82)})}
 /* Metrônomo leve */
 var metro={timer:null,bpm:70,batida:0,inst:null};
 function metroTick(){
