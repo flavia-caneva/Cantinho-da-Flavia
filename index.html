@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.1">
+<meta name="app-version" content="2.2">
 <meta name="theme-color" content="#f3eafd">
 <title>Cantinho da Flávia</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -85,11 +85,136 @@ function hoje(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+
 function fmtData(iso){if(!iso)return'';var p=iso.split('-');return p[2]+'/'+p[1]+'/'+p[0]}
 function estadoNuvem(){var c=JSON.parse(JSON.stringify(S));(c.guardados||[]).forEach(function(g){delete g.img});return c}
 function save(){localStorage.setItem(KEY,JSON.stringify(S));if(navigator.onLine&&window.fbSave)window.fbSave(estadoNuvem());else localStorage.setItem(PEND,'1')}
+/* ===== Sincronização por UNIÃO (GitHub ⇄ espaço da Muse, mesmo documento
+   users/{uid}/cantinho/data) — nada de um lado apaga o do outro:
+   - objetos são mesclados recursivamente, campo a campo;
+   - listas (compras, cachorro, guardados, contas, entradas, saidas,
+     projetos, receitas, receitasCroche, fios e qualquer lista nova vinda
+     do espaço) são unidas por id ou chave natural, sem duplicar o que já
+     é o mesmo item dos dois lados — e sem apagar repetidos de verdade
+     dentro de um mesmo lado (vale a maior contagem dos dois lados);
+   - compra feita, conta paga e favorito marcados de um lado ficam
+     marcados (progresso não desmarca pelo lado desatualizado);
+   - violao/ukulele: feitos unidos, melhorTroca fica o maior, notas dos
+     dois lados são preservadas (juntadas se forem diferentes);
+   - cachorroNome vazio de um lado nunca apaga o nome do outro;
+   - campos desconhecidos vindos do espaço da Muse ficam intactos e
+     voltam pra nuvem do jeitinho que vieram;
+   - prints dos guardados continuam só no aparelho (estadoNuvem tira img).
+   Só quando o MESMO campo tem valores diferentes e preenchidos dos dois
+   lados é que um precisa vencer: com pendente offline, vence o aparelho
+   (foi o que ela acabou de mexer sem internet); sem pendente, vence a
+   nuvem (foi o que ela mexeu por último no espaço). Item que só existe
+   de um lado nunca some — por isso apagar de um lado só pode trazer o
+   item de volta na próxima sincronização: é o preço de nunca perder. */
+function cloneEstado(v){return v==null?v:JSON.parse(JSON.stringify(v))}
+function ehObjeto(v){return !!v&&typeof v==='object'&&!Array.isArray(v)}
+function valorVazio(v){return v==null||v===''||(Array.isArray(v)&&!v.length)||(ehObjeto(v)&&!Object.keys(v).length)}
+function textoChave(v){return String(v==null?'':v).trim().toLowerCase()}
+function chaveNatural(lista,item){
+ if(!ehObjeto(item))return 'valor:'+JSON.stringify(item);
+ var nome=textoChave(item.nome||item.titulo||item.tipo||'');
+ if(lista==='compras')return 'compras:'+nome+'|'+textoChave(item.comodo)+'|'+textoChave(item.qtd);
+ if(lista==='cachorro')return 'cachorro:'+textoChave(item.tipo)+'|'+(item.data||'')+'|'+textoChave(item.nota)+'|'+(item.proxima||'');
+ if(lista==='guardados')return 'guardados:'+textoChave(item.link||item.titulo||item.nome);
+ if(lista==='contas'){
+  if(item.serieId&&item.venc)return 'contas:serie:'+item.serieId+'|'+item.venc;
+  return 'contas:'+nome+'|'+(item.valor||0)+'|'+(item.venc||'');
+ }
+ if(lista==='entradas')return 'entradas:'+nome+'|'+(item.valor||0)+'|'+(item.data||'');
+ if(lista==='saidas')return 'saidas:'+nome+'|'+(item.valor||0)+'|'+(item.data||'')+'|'+textoChave(item.categoria);
+ if(lista==='projetos'||lista==='receitas'||lista==='receitasCroche'||lista==='fios')return lista+':'+nome+'|'+textoChave(item.cor||item.marca||item.categoria||'');
+ if(nome)return lista+':nome:'+nome;
+ return lista+':json:'+JSON.stringify(item);
+}
+function mesmoItem(lista,a,b){
+ if(ehObjeto(a)&&ehObjeto(b)&&a.id!=null&&a.id!==''&&b.id!=null&&b.id!==''&&String(a.id)===String(b.id))return true;
+ return chaveNatural(lista,a)===chaveNatural(lista,b);
+}
+function unirLista(lista,local,nuvem,pref){
+ var resultado=(local||[]).map(cloneEstado);
+ var jaCasou={};
+ (nuvem||[]).forEach(function(itemNuvem){
+  var achou=-1;
+  for(var i=0;i<(local||[]).length;i++){
+   if(!jaCasou[i]&&mesmoItem(lista,local[i],itemNuvem)){achou=i;break}
+  }
+  if(achou>=0){jaCasou[achou]=1;resultado[achou]=unirValor(lista,local[achou],itemNuvem,pref,'')}
+  else resultado.push(cloneEstado(itemNuvem));
+ });
+ return resultado;
+}
+function unirObjeto(campo,local,nuvem,pref){
+ var resultado={};
+ Object.keys(local).forEach(function(k){resultado[k]=cloneEstado(local[k])});
+ Object.keys(nuvem).forEach(function(k){
+  if(Object.prototype.hasOwnProperty.call(local,k))resultado[k]=unirValor(k,local[k],nuvem[k],pref,campo);
+  else resultado[k]=cloneEstado(nuvem[k]);
+ });
+ return resultado;
+}
+function unirValor(campo,local,nuvem,pref,pai){
+ if(Array.isArray(local)&&Array.isArray(nuvem))return unirLista(campo,local,nuvem,pref);
+ if(ehObjeto(local)&&ehObjeto(nuvem))return unirObjeto(campo,local,nuvem,pref);
+ if(valorVazio(local))return cloneEstado(nuvem);
+ if(valorVazio(nuvem))return cloneEstado(local);
+ if(campo==='melhorTroca'||campo==='carreiras')return Math.max(Number(local)||0,Number(nuvem)||0);
+ if(campo==='feito'||campo==='pago'||campo==='favorito'||campo==='concluido'){
+  if(typeof local==='boolean'||typeof nuvem==='boolean')return !!(local||nuvem);
+ }
+ if(pai==='feitos'){
+  if(typeof local==='boolean'||typeof nuvem==='boolean')return !!(local||nuvem);
+  if(typeof local==='number'&&typeof nuvem==='number')return Math.max(local,nuvem);
+ }
+ if(campo==='notas'&&typeof local==='string'&&typeof nuvem==='string'&&local!==nuvem){
+  if(local.indexOf(nuvem)>=0)return local;
+  if(nuvem.indexOf(local)>=0)return nuvem;
+  return local+'\n'+nuvem;
+ }
+ if(JSON.stringify(local)===JSON.stringify(nuvem))return cloneEstado(local);
+ return cloneEstado(pref==='nuvem'?nuvem:local);
+}
+window.unirEstados=function(local,nuvem,pref){
+ return unirValor('',ehObjeto(local)?local:{},ehObjeto(nuvem)?nuvem:{},pref==='nuvem'?'nuvem':'local','');
+};
+window.estadoNuvemAtual=estadoNuvem;
+/* Chegou estado da nuvem: une com o do aparelho (nunca sobrescreve),
+   guarda a união no aparelho, salva a união de volta na nuvem e limpa
+   o pendente (se o salvar de volta falhar, o fbSave marca pendente). */
+window.applyCloudState=function(cloud){
+ if(!ehObjeto(cloud))return;
+ var pendente=localStorage.getItem(PEND)==='1';
+ S=window.unirEstados(S,cloud,pendente?'local':'nuvem');
+ gerarRepeticoes();
+ localStorage.setItem(KEY,JSON.stringify(S));
+ render();
+ localStorage.removeItem(PEND);
+ if(window.fbSave)window.fbSave(estadoNuvem());
+ else localStorage.setItem(PEND,'1');
+};
+/* União que voltou do salvar-na-nuvem (fbSave busca a nuvem e une antes
+   de gravar): aplica no aparelho sem disparar outro salvar, recolocando
+   os prints dos guardados, que nunca sobem pra nuvem. */
+window.aplicarEstadoUnido=function(unido){
+ if(!ehObjeto(unido))return;
+ var prints={};
+ (S.guardados||[]).forEach(function(g){
+  if(g.img){if(g.id!=null&&g.id!=='')prints['id:'+g.id]=g.img;prints[chaveNatural('guardados',g)]=g.img}
+ });
+ S=cloneEstado(unido);
+ (S.guardados||[]).forEach(function(g){
+  if(!g.img)g.img=prints['id:'+g.id]||prints[chaveNatural('guardados',g)]||g.img;
+  if(!g.img)delete g.img;
+ });
+ gerarRepeticoes();
+ localStorage.setItem(KEY,JSON.stringify(S));
+ render();
+};
 function go(t){if(window.pararSons)pararSons();tab=t;fecharGaveta();render();window.scrollTo(0,0)}
 function abrirGaveta(){$('#veu').style.display='block';$('#gaveta').classList.add('aberta')}
 function fecharGaveta(){var v=$('#veu'),g=$('#gaveta');if(v)v.style.display='none';if(g)g.classList.remove('aberta')}
 function vazio(msg){return '<div class="vazio">'+msg+'</div>'}
-function renderNav(){$('#gaveta').innerHTML='<button class="fechar" aria-label="Fechar menu" onclick="fecharGaveta()">✕</button><h2>🌸 Cantinho da Flávia</h2><p class="mu">Tudo aqui nos três pontinhos ⋯</p>'+ABAS.map(function(a){return '<button class="itemMenu '+(tab===a[0]?'on':'')+'" onclick="go(\''+a[0]+'\')"><span class="ic">'+a[1]+'</span>'+a[2]+'</button>'}).join('')+'<p class="mu" style="margin-top:14px">Versão 2.1 · funciona sem internet depois de abrir uma vez com internet</p>'}
+function renderNav(){$('#gaveta').innerHTML='<button class="fechar" aria-label="Fechar menu" onclick="fecharGaveta()">✕</button><h2>🌸 Cantinho da Flávia</h2><p class="mu">Tudo aqui nos três pontinhos ⋯</p>'+ABAS.map(function(a){return '<button class="itemMenu '+(tab===a[0]?'on':'')+'" onclick="go(\''+a[0]+'\')"><span class="ic">'+a[1]+'</span>'+a[2]+'</button>'}).join('')+'<p class="mu" style="margin-top:14px">Versão 2.2 · funciona sem internet depois de abrir uma vez com internet</p>'}
 function pontinhosFerias(feitos){var h='<div class="pontinhos">';for(var i=0;i<15;i++)h+='<i class="'+(i<feitos?'on':'')+'"></i>';return h+'</div>'}
 function feriasTexto(){
  var ini=new Date(2026,11,21),fim=new Date(2027,0,4),agora=new Date();agora.setHours(0,0,0,0);
@@ -145,7 +270,7 @@ function telaCompras(){
  return '<section class="card"><h2>🛒 Compras da casa</h2>'+(grupos||vazio('Lista vazia — que beleza!'))+'<button class="ghost" onclick="limparComprados()">Limpar os já comprados</button></section>'
  +'<section class="card"><h2>➕ Adicionar item</h2><input id="compNome" placeholder="O que comprar"><div class="row"><select id="compComodo">'+comodos.map(function(c){return '<option>'+c+'</option>'}).join('')+'</select><input id="compQtd" placeholder="Qtd."></div><button onclick="addCompra()">Adicionar</button></section>';
 }
-function addCompra(){var n=$('#compNome').value.trim();if(!n)return;S.compras.unshift({nome:n,comodo:$('#compComodo').value,qtd:$('#compQtd').value.trim(),feito:false});save();render()}
+function addCompra(){var n=$('#compNome').value.trim();if(!n)return;S.compras.unshift({id:Date.now(),nome:n,comodo:$('#compComodo').value,qtd:$('#compQtd').value.trim(),feito:false});save();render()}
 function comprar(i){S.compras[i].feito=!S.compras[i].feito;save();render()}
 function limparComprados(){S.compras=S.compras.filter(function(c){return !c.feito});save();render()}
 function telaCachorro(){
@@ -165,7 +290,7 @@ function telaCachorro(){
  +'<section class="card"><h2>📒 Registros</h2>'+regs+'</section>';
 }
 function salvarNomeCao(){S.cachorroNome=$('#caoNome').value.trim();save();render()}
-function addCao(){S.cachorro.unshift({tipo:$('#caoTipo').value,data:$('#caoData').value||hoje(),nota:$('#caoNota').value.trim(),proxima:$('#caoProxima').value});save();render()}
+function addCao(){S.cachorro.unshift({id:Date.now(),tipo:$('#caoTipo').value,data:$('#caoData').value||hoje(),nota:$('#caoNota').value.trim(),proxima:$('#caoProxima').value});save();render()}
 /* ===== Violão e Ukulele — aulas completas, offline, som gerado no aparelho ===== */
 var musSec={violao:'comecar',ukulele:'comecar'};
 var MUS={
@@ -611,7 +736,7 @@ function addConta(){
  gerarRepeticoes();save();render();
 }
 function pagarConta(i){S.contas[i].pago=!S.contas[i].pago;gerarRepeticoes();save();render()}
-function addEntrada(){var n=$('#entNome').value.trim();if(!n)return;S.entradas.unshift({nome:n,valor:parseValor($('#entValor').value),data:$('#entData').value||hoje()});save();render()}
+function addEntrada(){var n=$('#entNome').value.trim();if(!n)return;S.entradas.unshift({id:Date.now(),nome:n,valor:parseValor($('#entValor').value),data:$('#entData').value||hoje()});save();render()}
 var CATS_SAIDA=['Mercado','Transporte','Saúde','Casa','Lazer','Cachorro','Outros'];
 function formSaida(){
  var ed=editandoSaida>=0&&S.saidas?S.saidas[editandoSaida]:null;
@@ -646,19 +771,10 @@ async function installApp(){var m=$('#installMsg');
 if(gerarRepeticoes())save();
 render();
 function atualizarAvisoOffline(){var e=document.getElementById('avisoOffline');if(e)e.style.display=navigator.onLine?'none':'block'}
-window.addEventListener('online',function(){atualizarAvisoOffline();if(window.fbSave)window.fbSave(estadoNuvem())});
+window.addEventListener('online',function(){atualizarAvisoOffline();if(window.fbSyncNow)window.fbSyncNow();else if(window.fbSave)window.fbSave(estadoNuvem())});
 window.addEventListener('offline',atualizarAvisoOffline);
 atualizarAvisoOffline();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
-</script>
-<script>
-window.applyCloudState=function(cloud){
- if(localStorage.getItem('cantinho-pendente')==='1'){if(window.fbSave)window.fbSave(estadoNuvem());localStorage.removeItem('cantinho-pendente');return}
- var prints={};(S.guardados||[]).forEach(function(g){if(g.img)prints[g.id]=g.img});
- S=Object.assign(S,cloud);
- (S.guardados||[]).forEach(function(g){if(!g.img&&prints[g.id])g.img=prints[g.id]});
- if(window.gerarRepeticoes)window.gerarRepeticoes();localStorage.setItem('cantinho-da-flavia-v1',JSON.stringify(S));render();
-};
 </script>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
@@ -667,7 +783,30 @@ import {getFirestore,doc,getDoc,setDoc} from 'https://www.gstatic.com/firebasejs
 const firebaseConfig={apiKey:"AIzaSyC1LC72HxyFa3RTHy1D8IzL_hfCCd7a6us",authDomain:"meu-projeto-de-saude.firebaseapp.com",projectId:"meu-projeto-de-saude",storageBucket:"meu-projeto-de-saude.firebasestorage.app",messagingSenderId:"638848839267",appId:"1:638848839267:web:3eb054f47b772bffa55256"};
 const app=initializeApp(firebaseConfig);const auth=getAuth(app);const db=getFirestore(app);
 let uid=null,saveTimer=null,userEmail=null;
-window.fbSave=function(state){if(!uid)return;clearTimeout(saveTimer);saveTimer=setTimeout(function(){setDoc(doc(db,'users',uid,'cantinho','data'),{state:JSON.stringify(state),t:Date.now()}).then(function(){localStorage.removeItem('cantinho-pendente')}).catch(function(){localStorage.setItem('cantinho-pendente','1')})},800)};
+window.fbSave=function(state){
+ if(!uid){localStorage.setItem('cantinho-pendente','1');return}
+ clearTimeout(saveTimer);
+ saveTimer=setTimeout(async function(){
+  var meuUid=uid;
+  try{
+   var snap=await getDoc(doc(db,'users',meuUid,'cantinho','data'));
+   var unido=state;
+   if(snap.exists()&&snap.data().state){try{unido=window.unirEstados(state,JSON.parse(snap.data().state),'local')}catch(e){}}
+   await setDoc(doc(db,'users',meuUid,'cantinho','data'),{state:JSON.stringify(unido),t:Date.now()});
+   localStorage.removeItem('cantinho-pendente');
+   if(JSON.stringify(unido)!==JSON.stringify(state)&&window.aplicarEstadoUnido&&window.estadoNuvemAtual&&JSON.stringify(window.estadoNuvemAtual())===JSON.stringify(state))window.aplicarEstadoUnido(unido);
+  }catch(e){localStorage.setItem('cantinho-pendente','1')}
+ },800);
+};
+window.fbSyncNow=async function(){
+ if(!uid)return;
+ var meuUid=uid;
+ try{
+  var snap=await getDoc(doc(db,'users',meuUid,'cantinho','data'));
+  if(snap.exists()&&snap.data().state)window.applyCloudState(JSON.parse(snap.data().state));
+  else if(window.fbSave)window.fbSave(window.estadoNuvemAtual());
+ }catch(e){localStorage.setItem('cantinho-pendente','1')}
+};
 window.fbIn=async function(){var e=document.getElementById('fbEmail').value.trim(),p=document.getElementById('fbPass').value;var m=document.getElementById('fbMsg');try{await signInWithEmailAndPassword(auth,e,p)}catch(err){m.textContent='E-mail ou senha incorretos.'}};
 window.fbReset=async function(){var e=document.getElementById('fbEmail').value.trim();var m=document.getElementById('fbMsg');if(!e){m.textContent='Escreva seu e-mail primeiro.';return}try{await sendPasswordResetEmail(auth,e);m.textContent='Enviamos um link para redefinir a senha.'}catch(err){m.textContent='Não foi possível enviar agora.'}};
 window.fbOut=function(){signOut(auth)};
@@ -676,7 +815,7 @@ window.fbRender=function(){var box=document.getElementById('fbBox');if(!box)retu
  else{box.innerHTML='<input id="fbEmail" type="email" placeholder="Seu e-mail"><input id="fbPass" type="password" placeholder="Sua senha"><div class="row"><button onclick="fbIn()">Entrar</button><button class="ghost" onclick="fbReset()">Esqueci a senha</button></div><p class="mu" id="fbMsg"></p>'}};
 onAuthStateChanged(auth,async function(user){
  uid=user?user.uid:null;userEmail=user?user.email:null;window.fbRender();
- if(user){try{var snap=await getDoc(doc(db,'users',uid,'cantinho','data'));if(snap.exists()&&snap.data().state){window.applyCloudState(JSON.parse(snap.data().state))}else if(window.fbSave){window.fbSave(estadoNuvem())}}catch(e){}}
+ if(user)window.fbSyncNow();
 });
 </script>
 </body>
