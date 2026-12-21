@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.3">
+<meta name="app-version" content="2.4">
 <meta name="theme-color" content="#f3eafd">
 <title>Cantinho da Flávia</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -84,6 +84,27 @@ input[type=range]{accent-color:var(--rosa2)}
 .coresNota{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
 .coresNota button{width:34px;height:34px;border-radius:50%;padding:0;box-shadow:none;border:2px solid var(--borda)}
 .coresNota button.on{border-color:var(--lilas2);outline:2px solid #c4b5fd;outline-offset:2px}
+/* ===== Calendário com feriados ===== */
+.calTopo{display:flex;align-items:center;gap:10px}
+.calTopo .ano{flex:1;text-align:center;font-size:1.7rem;font-weight:900;color:var(--lilas2)}
+.calTopo button{padding:10px 16px;border-radius:14px}
+.mesCal{margin:18px 0 4px}
+.mesCal h3{margin:0 0 8px;font-size:1.05rem;font-weight:900;color:var(--texto);text-transform:none;letter-spacing:0}
+.gradeMes{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.gradeMes .cab{font-size:.72rem;font-weight:900;color:#8b7aa8;padding:2px 0}
+.gradeMes .dia{position:relative;border:0;background:transparent;box-shadow:none;color:var(--texto);font-weight:700;font-size:.92rem;padding:7px 0 9px;border-radius:12px}
+.gradeMes .dia.dom{color:var(--rosa2)}
+.gradeMes .dia.hoje{background:linear-gradient(135deg,var(--lilas),var(--rosa));color:#fff}
+.gradeMes .dia.sel{outline:2px solid var(--lilas2);outline-offset:-2px}
+.gradeMes .dia i{position:absolute;left:50%;bottom:3px;transform:translateX(-50%);width:6px;height:6px;border-radius:50%;background:var(--rosa2);display:block}
+.gradeMes .dia.facult i{background:#d6c6f2}
+.gradeMes .dia.hoje i{background:#fff}
+.legendaCal{display:flex;gap:16px;flex-wrap:wrap;font-size:.85rem;color:var(--suave);font-weight:700;margin-top:10px}
+.legendaCal i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.detalheDia{background:#f6f0ff;border:1px solid var(--borda);border-radius:18px;padding:14px 16px;margin:14px 0 4px}
+.feriadoItem{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;background:transparent;color:var(--texto);box-shadow:none;border-top:1px solid #f1e7ff;border-radius:0;padding:11px 2px;font-weight:700}
+.feriadoItem:first-of-type{border-top:0}
+.feriadoItem .quandoF{flex:none;font-weight:900;color:var(--lilas2);min-width:86px}
 .cor-branco{background:#fff}.cor-rosa{background:#fbcfe8}.cor-lilas{background:#ddd6fe}
 .cor-amarelo{background:#fde68a}.cor-verde{background:#bbf7d0}.cor-azul{background:#bfdbfe}.cor-pessego{background:#fed7aa}
 </style>
@@ -97,7 +118,7 @@ var KEY='cantinho-da-flavia-v1',PEND='cantinho-pendente';
 var S={projetos:[],receitasCroche:[],fios:[],receitas:[],compras:[],cachorroNome:'',cachorro:[],guardados:[],contas:[],entradas:[],saidas:[],violao:{feitos:{},melhorTroca:0,notas:''},ukulele:{feitos:{},melhorTroca:0,notas:''},avisos:{praticaAtivo:false,praticaHora:'19:30',dinheiroAtivo:true},anotacoes:[]};
 try{var salvo=JSON.parse(localStorage.getItem(KEY)||'null');if(salvo)S=Object.assign(S,salvo)}catch(e){}
 var tab='inicio',editandoConta=-1,editandoSaida=-1;
-var ABAS=[['inicio','🏠','Início'],['anotacoes','📝','Anotações'],['violao','🎸','Violão'],['ukulele','🌺','Ukulele'],['compras','🛒','Compras'],['cachorro','🐶','Cachorro'],['dinheiro','💰','Dinheiro do mês']];
+var ABAS=[['inicio','🏠','Início'],['anotacoes','📝','Anotações'],['calendario','📅','Calendário'],['violao','🎸','Violão'],['ukulele','🌺','Ukulele'],['compras','🛒','Compras'],['cachorro','🐶','Cachorro'],['dinheiro','💰','Dinheiro do mês']];
 function $(s){return document.querySelector(s)}
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function hoje(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -245,7 +266,7 @@ function go(t){if(window.pararSons)pararSons();tab=t;fecharGaveta();render();win
 function abrirGaveta(){$('#veu').style.display='block';$('#gaveta').classList.add('aberta')}
 function fecharGaveta(){var v=$('#veu'),g=$('#gaveta');if(v)v.style.display='none';if(g)g.classList.remove('aberta')}
 function vazio(msg){return '<div class="vazio">'+msg+'</div>'}
-function renderNav(){$('#gaveta').innerHTML='<button class="fechar" aria-label="Fechar menu" onclick="fecharGaveta()">✕</button><h2>🌸 Cantinho da Flávia</h2><p class="mu">Tudo aqui nos três pontinhos ⋯</p>'+ABAS.map(function(a){return '<button class="itemMenu '+(tab===a[0]?'on':'')+'" onclick="go(\''+a[0]+'\')"><span class="ic">'+a[1]+'</span>'+a[2]+'</button>'}).join('')+'<p class="mu" style="margin-top:14px">Versão 2.3 · 📝 Anotações tipo Keep · funciona sem internet depois de abrir uma vez com internet</p>'}
+function renderNav(){$('#gaveta').innerHTML='<button class="fechar" aria-label="Fechar menu" onclick="fecharGaveta()">✕</button><h2>🌸 Cantinho da Flávia</h2><p class="mu">Tudo aqui nos três pontinhos ⋯</p>'+ABAS.map(function(a){return '<button class="itemMenu '+(tab===a[0]?'on':'')+'" onclick="go(\''+a[0]+'\')"><span class="ic">'+a[1]+'</span>'+a[2]+'</button>'}).join('')+'<p class="mu" style="margin-top:14px">Versão 2.4 · 📝 Anotações + 📅 Calendário com feriados · funciona sem internet depois de abrir uma vez com internet</p>'}
 function pontinhosFerias(feitos){var h='<div class="pontinhos">';for(var i=0;i<15;i++)h+='<i class="'+(i<feitos?'on':'')+'"></i>';return h+'</div>'}
 function feriasTexto(){
  var ini=new Date(2026,11,21),fim=new Date(2027,0,4),agora=new Date();agora.setHours(0,0,0,0);
@@ -382,6 +403,93 @@ function buscarNota(q){
  });
  document.querySelectorAll('[data-secao-nota]').forEach(function(el){el.style.display=q?'none':''});
  var msg=$('#buscaNotaMsg');if(msg)msg.style.display=(q&&!achou)?'':'none';
+}
+
+/* ===== Calendário do ano com feriados (nacional, ES, Linhares) =====
+   Calculado no aparelho pra qualquer ano (algoritmo da Páscoa),
+   offline, sem dados salvos. Carnaval = ponto facultativo. */
+var calAno=new Date().getFullYear(),calSel=hoje();
+function pascoa(ano){
+ var a=ano%19,b=Math.floor(ano/100),c=ano%100,d=Math.floor(b/4),e=b%4,
+ f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,
+ i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),
+ mes=Math.floor((h+l-7*m+114)/31),dia=((h+l-7*m+114)%31)+1;
+ return new Date(ano,mes-1,dia);
+}
+function isoDe(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function maisDias(d,n){var x=new Date(d);x.setDate(x.getDate()+n);return x}
+function feriadosDoAno(ano){
+ var p=pascoa(ano),lista=[];
+ function fixo(mes,dia,nome,tipo){lista.push({data:ano+'-'+String(mes).padStart(2,'0')+'-'+String(dia).padStart(2,'0'),nome:nome,tipo:tipo})}
+ function movel(n,nome,tipo){lista.push({data:isoDe(maisDias(p,n)),nome:nome,tipo:tipo})}
+ fixo(1,1,'Confraternização Universal','Nacional');
+ movel(-48,'Carnaval (segunda)','Ponto facultativo');
+ movel(-47,'Carnaval (terça)','Ponto facultativo');
+ movel(-2,'Sexta-feira Santa','Nacional');
+ movel(8,'Nossa Senhora da Penha','Estadual · ES');
+ fixo(4,21,'Tiradentes','Nacional');
+ fixo(5,1,'Dia do Trabalho','Nacional');
+ movel(60,'Corpus Christi','Municipal · Linhares');
+ fixo(8,22,'Dia de Linhares','Municipal · Linhares');
+ fixo(9,7,'Independência do Brasil','Nacional');
+ fixo(10,12,'Nossa Senhora Aparecida','Nacional');
+ fixo(11,2,'Finados','Nacional');
+ fixo(11,15,'Proclamação da República','Nacional');
+ fixo(11,20,'Consciência Negra','Nacional');
+ fixo(12,8,'Nossa Senhora da Conceição','Municipal · Linhares');
+ fixo(12,25,'Natal','Nacional');
+ return lista.sort(function(a,b){return a.data<b.data?-1:1});
+}
+function mapaFeriados(ano){
+ var mapa={};
+ feriadosDoAno(ano).forEach(function(f){(mapa[f.data]=mapa[f.data]||[]).push(f)});
+ return mapa;
+}
+var MESES_CAL=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+var DIAS_SEMANA=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
+function telaCalendario(){
+ var mapa=mapaFeriados(calAno),hj=hoje();
+ var meses='';
+ for(var mes=0;mes<12;mes++){
+  var primeiro=new Date(calAno,mes,1),inicioSemana=primeiro.getDay();
+  var totalDias=new Date(calAno,mes+1,0).getDate();
+  var celulas=['D','S','T','Q','Q','S','S'].map(function(d){return '<div class="cab">'+d+'</div>'}).join('');
+  for(var v=0;v<inicioSemana;v++)celulas+='<div></div>';
+  for(var dia=1;dia<=totalDias;dia++){
+   var iso=calAno+'-'+String(mes+1).padStart(2,'0')+'-'+String(dia).padStart(2,'0');
+   var f=mapa[iso],facult=f&&f.every(function(x){return x.tipo==='Ponto facultativo'});
+   var cls='dia'+(new Date(calAno,mes,dia).getDay()===0?' dom':'')+(iso===hj?' hoje':'')+(iso===calSel?' sel':'')+(facult?' facult':'');
+   celulas+='<button class="'+cls+'" onclick="calTocar(\''+iso+'\')" aria-label="'+dia+' de '+MESES_CAL[mes]+(f?': '+f.map(function(x){return x.nome}).join(', '):'')+'">'+dia+(f?'<i></i>':'')+'</button>';
+  }
+  meses+='<div class="mesCal" id="mes-'+mes+'"><h3>'+MESES_CAL[mes]+'</h3><div class="gradeMes">'+celulas+'</div></div>';
+ }
+ var selData=new Date(calSel+'T12:00:00');
+ var selFeriados=(mapa[calSel]||[]);
+ var detalhe='<div class="detalheDia"><b>'+DIAS_SEMANA[selData.getDay()]+', '+fmtData(calSel)+'</b>'
+  +(selFeriados.length?selFeriados.map(function(f){return '<div>🎉 '+esc(f.nome)+' <span class="tag">'+esc(f.tipo)+'</span></div>'}).join('')
+    :'<div class="mu">Sem feriado neste dia.</div>')
+  +'</div>';
+ var lista=feriadosDoAno(calAno).map(function(f){
+  var d=new Date(f.data+'T12:00:00');
+  return '<button class="feriadoItem" onclick="calIr(\''+f.data+'\')"><span class="quandoF">'+fmtData(f.data).slice(0,5)+' · '+DIAS_SEMANA[d.getDay()].slice(0,3)+'</span><span>'+esc(f.nome)+' <span class="tag">'+esc(f.tipo)+'</span></span></button>';
+ }).join('');
+ return '<section class="card"><h2>📅 Calendário</h2>'
+ +'<div class="calTopo"><button class="ghost" aria-label="Ano anterior" onclick="calMudarAno(-1)">‹</button><div class="ano">'+calAno+'</div><button class="ghost" aria-label="Próximo ano" onclick="calMudarAno(1)">›</button></div>'
+ +'<div class="row" style="margin-top:10px"><button class="ghost s" onclick="calHoje()">Hoje</button></div>'
+ +detalhe
+ +'<div class="legendaCal"><span><i style="background:var(--rosa2)"></i>Feriado</span><span><i style="background:#d6c6f2"></i>Ponto facultativo (Carnaval)</span><span>Toque num dia pra ver o nome</span></div>'
+ +meses
+ +'</section>'
+ +'<section class="card"><h2>🎉 Feriados de '+calAno+'</h2>'+lista
+ +'<p class="mu">Nacionais, estadual do Espírito Santo (Nossa Senhora da Penha) e municipais de Linhares (Corpus Christi, Dia de Linhares e Nossa Senhora da Conceição). Carnaval é ponto facultativo — folga depende do serviço.</p></section>';
+}
+function calMudarAno(n){calAno+=n;render();window.scrollTo(0,0)}
+function calHoje(){calAno=new Date().getFullYear();calSel=hoje();render();calRolarMes()}
+function calTocar(iso){calSel=iso;render();calRolarMes()}
+function calIr(iso){calSel=iso;calAno=Number(iso.slice(0,4));render();calRolarMes()}
+function calRolarMes(){
+ var mes=Number(calSel.slice(5,7))-1,el=document.getElementById('mes-'+mes);
+ if(el)el.scrollIntoView({block:'center'});
 }
 function telaCompras(){
  var comodos=['Mercado','Cozinha','Banheiro','Quarto','Sala','Limpeza','Cachorro','Outros'];
@@ -881,7 +989,7 @@ function addSaida(){
 }
 function render(){
  renderNav();
- var telas={inicio:telaInicio,anotacoes:telaAnotacoes,violao:function(){return telaMusica('violao')},ukulele:function(){return telaMusica('ukulele')},compras:telaCompras,cachorro:telaCachorro,dinheiro:telaDinheiro};
+ var telas={inicio:telaInicio,anotacoes:telaAnotacoes,calendario:telaCalendario,violao:function(){return telaMusica('violao')},ukulele:function(){return telaMusica('ukulele')},compras:telaCompras,cachorro:telaCachorro,dinheiro:telaDinheiro};
  $('#app').innerHTML=telas[tab]();
  if(tab==='inicio'&&window.fbRender)window.fbRender();
 }
