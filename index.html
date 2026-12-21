@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.2">
+<meta name="app-version" content="2.3">
 <meta name="theme-color" content="#f3eafd">
 <title>Cantinho da Flávia</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -67,6 +67,25 @@ img.print{width:100%;border-radius:18px;margin:9px 0;border:1px solid var(--bord
 .acordeNome{font-size:1.5rem;font-weight:900;color:var(--lilas2);text-align:center;line-height:1.1}
 pre.tab{background:#2a0a4a;color:#f5efff;border-radius:16px;padding:14px;overflow-x:auto;font-size:.86rem;line-height:1.5}
 input[type=range]{accent-color:var(--rosa2)}
+
+/* ===== Anotações (tipo Keep) ===== */
+.gradeNotas{columns:2;column-gap:12px}
+@media(max-width:420px){.gradeNotas{columns:2;column-gap:10px}}
+.nota{break-inside:avoid;background:#fff;border:1px solid var(--borda);border-radius:20px;padding:14px 14px 10px;margin:0 0 12px;box-shadow:0 6px 18px rgba(109,40,217,.07)}
+.nota h4{margin:0 0 5px;font-size:1.02rem;font-weight:900;line-height:1.25;word-break:break-word}
+.nota .txt{white-space:pre-wrap;word-break:break-word;font-size:.97rem}
+.nota .quando{color:var(--suave);font-size:.78rem;font-weight:700;margin-top:8px}
+.nota .acoes{display:flex;gap:4px;margin-top:6px}
+.nota .acoes button{background:transparent;color:var(--lilas2);box-shadow:none;padding:7px 9px;border-radius:12px;font-size:1rem}
+.nota .acoes button:active{background:#f1e7ff}
+.nota-rosa{background:#fdf2f8;border-color:#fbcfe8}.nota-lilas{background:#f5f3ff;border-color:#ddd6fe}
+.nota-amarelo{background:#fefce8;border-color:#fde68a}.nota-verde{background:#f0fdf4;border-color:#bbf7d0}
+.nota-azul{background:#eff6ff;border-color:#bfdbfe}.nota-pessego{background:#fff7ed;border-color:#fed7aa}
+.coresNota{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.coresNota button{width:34px;height:34px;border-radius:50%;padding:0;box-shadow:none;border:2px solid var(--borda)}
+.coresNota button.on{border-color:var(--lilas2);outline:2px solid #c4b5fd;outline-offset:2px}
+.cor-branco{background:#fff}.cor-rosa{background:#fbcfe8}.cor-lilas{background:#ddd6fe}
+.cor-amarelo{background:#fde68a}.cor-verde{background:#bbf7d0}.cor-azul{background:#bfdbfe}.cor-pessego{background:#fed7aa}
 </style>
 </head>
 <body>
@@ -75,10 +94,10 @@ input[type=range]{accent-color:var(--rosa2)}
 <button id="fab" aria-label="Abrir menu" onclick="abrirGaveta()">⋯</button><div id="veu" onclick="fecharGaveta()"></div><aside id="gaveta"></aside>
 <script>
 var KEY='cantinho-da-flavia-v1',PEND='cantinho-pendente';
-var S={projetos:[],receitasCroche:[],fios:[],receitas:[],compras:[],cachorroNome:'',cachorro:[],guardados:[],contas:[],entradas:[],saidas:[],violao:{feitos:{},melhorTroca:0,notas:''},ukulele:{feitos:{},melhorTroca:0,notas:''},avisos:{praticaAtivo:false,praticaHora:'19:30',dinheiroAtivo:true}};
+var S={projetos:[],receitasCroche:[],fios:[],receitas:[],compras:[],cachorroNome:'',cachorro:[],guardados:[],contas:[],entradas:[],saidas:[],violao:{feitos:{},melhorTroca:0,notas:''},ukulele:{feitos:{},melhorTroca:0,notas:''},avisos:{praticaAtivo:false,praticaHora:'19:30',dinheiroAtivo:true},anotacoes:[]};
 try{var salvo=JSON.parse(localStorage.getItem(KEY)||'null');if(salvo)S=Object.assign(S,salvo)}catch(e){}
 var tab='inicio',editandoConta=-1,editandoSaida=-1;
-var ABAS=[['inicio','🏠','Início'],['violao','🎸','Violão'],['ukulele','🌺','Ukulele'],['compras','🛒','Compras'],['cachorro','🐶','Cachorro'],['dinheiro','💰','Dinheiro do mês']];
+var ABAS=[['inicio','🏠','Início'],['anotacoes','📝','Anotações'],['violao','🎸','Violão'],['ukulele','🌺','Ukulele'],['compras','🛒','Compras'],['cachorro','🐶','Cachorro'],['dinheiro','💰','Dinheiro do mês']];
 function $(s){return document.querySelector(s)}
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function hoje(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -132,6 +151,18 @@ function mesmoItem(lista,a,b){
  return chaveNatural(lista,a)===chaveNatural(lista,b);
 }
 function unirLista(lista,local,nuvem,pref){
+ if(lista==='anotacoes'){
+  var mapa={},ordem=[];
+  (local||[]).concat(nuvem||[]).forEach(function(n){
+   if(!ehObjeto(n)||n.id==null||n.id==='')return;
+   var k=String(n.id);
+   if(!(k in mapa)){mapa[k]=cloneEstado(n);ordem.push(k);return}
+   var atual=mapa[k],tNovo=Number(n.editadaEm)||0,tAtual=Number(atual.editadaEm)||0;
+   if(tNovo>tAtual)mapa[k]=cloneEstado(n);
+   else if(tNovo===tAtual&&pref==='nuvem'&&(nuvem||[]).indexOf(n)>=0)mapa[k]=cloneEstado(n);
+  });
+  return ordem.map(function(k){return mapa[k]});
+ }
  var resultado=(local||[]).map(cloneEstado);
  var jaCasou={};
  (nuvem||[]).forEach(function(itemNuvem){
@@ -214,7 +245,7 @@ function go(t){if(window.pararSons)pararSons();tab=t;fecharGaveta();render();win
 function abrirGaveta(){$('#veu').style.display='block';$('#gaveta').classList.add('aberta')}
 function fecharGaveta(){var v=$('#veu'),g=$('#gaveta');if(v)v.style.display='none';if(g)g.classList.remove('aberta')}
 function vazio(msg){return '<div class="vazio">'+msg+'</div>'}
-function renderNav(){$('#gaveta').innerHTML='<button class="fechar" aria-label="Fechar menu" onclick="fecharGaveta()">✕</button><h2>🌸 Cantinho da Flávia</h2><p class="mu">Tudo aqui nos três pontinhos ⋯</p>'+ABAS.map(function(a){return '<button class="itemMenu '+(tab===a[0]?'on':'')+'" onclick="go(\''+a[0]+'\')"><span class="ic">'+a[1]+'</span>'+a[2]+'</button>'}).join('')+'<p class="mu" style="margin-top:14px">Versão 2.2 · funciona sem internet depois de abrir uma vez com internet</p>'}
+function renderNav(){$('#gaveta').innerHTML='<button class="fechar" aria-label="Fechar menu" onclick="fecharGaveta()">✕</button><h2>🌸 Cantinho da Flávia</h2><p class="mu">Tudo aqui nos três pontinhos ⋯</p>'+ABAS.map(function(a){return '<button class="itemMenu '+(tab===a[0]?'on':'')+'" onclick="go(\''+a[0]+'\')"><span class="ic">'+a[1]+'</span>'+a[2]+'</button>'}).join('')+'<p class="mu" style="margin-top:14px">Versão 2.3 · 📝 Anotações tipo Keep · funciona sem internet depois de abrir uma vez com internet</p>'}
 function pontinhosFerias(feitos){var h='<div class="pontinhos">';for(var i=0;i<15;i++)h+='<i class="'+(i<feitos?'on':'')+'"></i>';return h+'</div>'}
 function feriasTexto(){
  var ini=new Date(2026,11,21),fim=new Date(2027,0,4),agora=new Date();agora.setHours(0,0,0,0);
@@ -260,6 +291,98 @@ function telaInicio(){
  +'<section class="card"><p class="rotulo">☁️ Sua conta (opcional)</p><p class="mu">Sem entrar, tudo fica salvo neste aparelho. Entrando com a mesma conta dos outros apps, suas coisas salvam na nuvem.</p><div id="fbBox"><p class="mu">Carregando a entrada... se estiver sem internet, ela aparece quando a conexão voltar.</p></div></section>';
 }
 function apagar(lista,i){if(!confirm('Apagar mesmo?'))return;S[lista].splice(i,1);save();render()}
+
+/* ===== Anotações tipo Keep: cartões, fixar, cor, busca.
+   Mesmo modelo do espaço da Muse: S.anotacoes sincroniza no documento
+   users/{uid}/cantinho/data; apagar marca apagada:true + editadaEm
+   (não sai da lista), pra exclusão sincronizar sem ressuscitar. ===== */
+var editandoNota=null,corNotaNova='',fixarNotaNova=false;
+var CORES_NOTA=[['','Branco'],['rosa','Rosa'],['lilas','Lilás'],['amarelo','Amarelo'],['verde','Verde'],['azul','Azul'],['pessego','Pêssego']];
+function notasVisiveis(){return (S.anotacoes||[]).filter(function(n){return n&&!n.apagada})}
+function fmtQuando(ts){if(!ts)return'';var d=new Date(ts);return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear()}
+function botoesCor(corAtual,fn){return '<div class="coresNota" aria-label="Cor da nota">'+CORES_NOTA.map(function(c){return '<button type="button" title="'+c[1]+'" aria-label="Cor '+c[1]+'" class="cor-'+(c[0]||'branco')+(corAtual===c[0]?' on':'')+'" onclick="'+fn+'(\''+c[0]+'\')"></button>'}).join('')+'</div>'}
+function cartaoNota(n){
+ var busca=(n.titulo+' '+n.texto).toLowerCase();
+ return '<article class="nota'+(n.cor?' nota-'+esc(n.cor):'')+'" data-busca="'+esc(busca)+'">'
+ +(n.titulo?'<h4>'+esc(n.titulo)+'</h4>':'')
+ +(n.texto?'<div class="txt">'+esc(n.texto)+'</div>':'')
+ +'<div class="quando">'+fmtQuando(n.editadaEm||n.criadaEm)+'</div>'
+ +'<div class="acoes">'
+ +'<button aria-label="'+(n.fixada?'Desafixar':'Fixar no topo')+'" title="'+(n.fixada?'Desafixar':'Fixar no topo')+'" onclick="fixarNota(\''+n.id+'\')">'+(n.fixada?'📌':'📍')+'</button>'
+ +'<button aria-label="Editar nota" title="Editar" onclick="editarNota(\''+n.id+'\')">✏️</button>'
+ +'<button aria-label="Apagar nota" title="Apagar" onclick="apagarNota(\''+n.id+'\')">🗑️</button>'
+ +'</div></article>';
+}
+function telaAnotacoes(){
+ var ed=editandoNota!=null?(S.anotacoes||[]).filter(function(n){return String(n.id)===String(editandoNota)})[0]:null;
+ var composer='<section class="card"><h2>📝 '+(ed?'Editar nota':'Nova anotação')+'</h2>'
+ +'<input id="notaTitulo" placeholder="Título (opcional)" value="'+(ed?esc(ed.titulo):'')+'">'
+ +'<textarea id="notaTexto" placeholder="Escreve rapidinho aqui...">'+(ed?esc(ed.texto):'')+'</textarea>'
+ +botoesCor(ed?(ed.cor||''):corNotaNova,'corNota')
+ +'<div class="row"><button onclick="salvarNota()">'+(ed?'Salvar nota':'Guardar nota')+'</button>'
+ +(ed?'<button class="ghost" onclick="cancelarNota()">Cancelar</button>'
+     :'<button class="ghost" onclick="alternarFixarNova()">'+(fixarNotaNova?'📌 Fixada no topo':'📍 Fixar no topo')+'</button>')
+ +'</div><p class="mu">Fica salvo no aparelho e sincroniza com o Cantinho da Muse quando tiver internet.</p></section>';
+ var notas=notasVisiveis().slice().sort(function(a,b){return (b.editadaEm||0)-(a.editadaEm||0)});
+ var fixadas=notas.filter(function(n){return n.fixada});
+ var outras=notas.filter(function(n){return !n.fixada});
+ var lista='';
+ if(!notas.length)lista='<section class="card">'+vazio('Nenhuma anotação ainda 📝<br>Escreve a primeira aqui em cima, rapidinho.')+'</section>';
+ else{
+  lista='<section class="card"><input id="buscaNota" type="search" placeholder="🔎 Buscar nas anotações" oninput="buscarNota(this.value)">'
+  +'<p class="mu" id="buscaNotaMsg" style="display:none">Nenhuma nota com essa palavra.</p></section>';
+  if(fixadas.length)lista+='<p class="rotulo" data-secao-nota>📌 Fixadas</p><div class="gradeNotas">'+fixadas.map(cartaoNota).join('')+'</div>';
+  if(outras.length)lista+=(fixadas.length?'<p class="rotulo" data-secao-nota>Outras notas</p>':'')+'<div class="gradeNotas">'+outras.map(cartaoNota).join('')+'</div>';
+ }
+ return composer+lista;
+}
+function corNota(c){
+ if(editandoNota!=null){var n=(S.anotacoes||[]).filter(function(x){return String(x.id)===String(editandoNota)})[0];if(n){n.cor=c;n.editadaEm=Date.now();save()}}
+ else corNotaNova=c;
+ var t=$('#notaTitulo'),x=$('#notaTexto'),vt=t?t.value:'',vx=x?x.value:'';
+ render();
+ if($('#notaTitulo'))$('#notaTitulo').value=vt;
+ if($('#notaTexto'))$('#notaTexto').value=vx;
+}
+function alternarFixarNova(){fixarNotaNova=!fixarNotaNova;var t=$('#notaTitulo'),x=$('#notaTexto'),vt=t?t.value:'',vx=x?x.value:'';render();if($('#notaTitulo'))$('#notaTitulo').value=vt;if($('#notaTexto'))$('#notaTexto').value=vx}
+function salvarNota(){
+ var titulo=$('#notaTitulo').value.trim(),texto=$('#notaTexto').value.trim();
+ if(!titulo&&!texto)return;
+ if(!S.anotacoes)S.anotacoes=[];
+ if(editandoNota!=null){
+  var n=S.anotacoes.filter(function(x){return String(x.id)===String(editandoNota)})[0];
+  if(n){n.titulo=titulo;n.texto=texto;n.editadaEm=Date.now()}
+  editandoNota=null;
+ }else{
+  var agora=Date.now();
+  S.anotacoes.unshift({id:agora+'-'+Math.random().toString(36).slice(2,7),titulo:titulo,texto:texto,cor:corNotaNova,fixada:fixarNotaNova,criadaEm:agora,editadaEm:agora,apagada:false});
+  corNotaNova='';fixarNotaNova=false;
+ }
+ save();render();
+}
+function editarNota(id){editandoNota=id;render();window.scrollTo(0,0);var el=$('#notaTexto');if(el)el.focus()}
+function cancelarNota(){editandoNota=null;render()}
+function fixarNota(id){
+ var n=(S.anotacoes||[]).filter(function(x){return String(x.id)===String(id)})[0];
+ if(!n)return;n.fixada=!n.fixada;n.editadaEm=Date.now();save();render();
+}
+function apagarNota(id){
+ var n=(S.anotacoes||[]).filter(function(x){return String(x.id)===String(id)})[0];
+ if(!n||!confirm('Apagar esta anotação?'))return;
+ n.apagada=true;n.editadaEm=Date.now();
+ if(String(editandoNota)===String(id))editandoNota=null;
+ save();render();
+}
+function buscarNota(q){
+ q=String(q||'').trim().toLowerCase();
+ var achou=0;
+ document.querySelectorAll('.nota').forEach(function(el){
+  var mostra=!q||(el.getAttribute('data-busca')||'').indexOf(q)>=0;
+  el.style.display=mostra?'':'none';if(mostra)achou++;
+ });
+ document.querySelectorAll('[data-secao-nota]').forEach(function(el){el.style.display=q?'none':''});
+ var msg=$('#buscaNotaMsg');if(msg)msg.style.display=(q&&!achou)?'':'none';
+}
 function telaCompras(){
  var comodos=['Mercado','Cozinha','Banheiro','Quarto','Sala','Limpeza','Cachorro','Outros'];
  var grupos=comodos.map(function(c){
@@ -758,7 +881,7 @@ function addSaida(){
 }
 function render(){
  renderNav();
- var telas={inicio:telaInicio,violao:function(){return telaMusica('violao')},ukulele:function(){return telaMusica('ukulele')},compras:telaCompras,cachorro:telaCachorro,dinheiro:telaDinheiro};
+ var telas={inicio:telaInicio,anotacoes:telaAnotacoes,violao:function(){return telaMusica('violao')},ukulele:function(){return telaMusica('ukulele')},compras:telaCompras,cachorro:telaCachorro,dinheiro:telaDinheiro};
  $('#app').innerHTML=telas[tab]();
  if(tab==='inicio'&&window.fbRender)window.fbRender();
 }
