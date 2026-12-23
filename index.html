@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.4">
+<meta name="app-version" content="2.5">
 <meta name="theme-color" content="#f3eafd">
 <title>Cantinho da Flávia</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -36,6 +36,7 @@ textarea{min-height:76px}.row{display:flex;gap:9px;flex-wrap:wrap;align-items:ce
 .item .row{flex-wrap:nowrap}.item .row button{white-space:nowrap;padding-left:6px;padding-right:6px;font-size:.88rem}
 a{color:var(--rosa2);font-weight:800}
 #avisoOffline{display:none;background:#fff7e0;color:#8a5a12;text-align:center;padding:13px 16px;margin:14px 16px 0;border-radius:18px;max-width:648px;margin-left:auto;margin-right:auto;box-shadow:var(--sombra);font-weight:700}
+#avisoSalvar{display:none;background:#fdf2f8;color:#9d174d;text-align:center;padding:13px 16px;margin:14px 16px 0;border-radius:18px;max-width:648px;margin-left:auto;margin-right:auto;box-shadow:var(--sombra);font-weight:700}
 .big{font-size:2.1rem;font-weight:900;color:var(--rosa2);line-height:1.1}
 .pinyin{font-size:1.9rem;font-weight:900;color:var(--lilas2);line-height:1.15;letter-spacing:-.01em}
 .pinyin span{font-size:.72em}
@@ -111,20 +112,61 @@ input[type=range]{accent-color:var(--rosa2)}
 </head>
 <body>
 <div id="avisoOffline">📴 Sem internet agora — tá tudo bem! Suas coisas ficam salvas no aparelho e sincronizam sozinhas quando a conexão voltar.</div>
+<div id="avisoSalvar" role="alert"></div>
 <main id="app"></main>
 <button id="fab" aria-label="Abrir menu" onclick="abrirGaveta()">⋯</button><div id="veu" onclick="fecharGaveta()"></div><aside id="gaveta"></aside>
 <script>
 var KEY='cantinho-da-flavia-v1',PEND='cantinho-pendente';
-var S={projetos:[],receitasCroche:[],fios:[],receitas:[],compras:[],cachorroNome:'',cachorro:[],guardados:[],contas:[],entradas:[],saidas:[],violao:{feitos:{},melhorTroca:0,notas:''},ukulele:{feitos:{},melhorTroca:0,notas:''},avisos:{praticaAtivo:false,praticaHora:'19:30',dinheiroAtivo:true},anotacoes:[]};
-try{var salvo=JSON.parse(localStorage.getItem(KEY)||'null');if(salvo)S=Object.assign(S,salvo)}catch(e){}
+var ESPELHO=KEY+'-espelho',SALVO_EM=KEY+'-salvo-em';
+var S={projetos:[],receitasCroche:[],fios:[],receitas:[],compras:[],comprasApagadas:[],cachorroNome:'',cachorro:[],guardados:[],contas:[],entradas:[],saidas:[],violao:{feitos:{},melhorTroca:0,notas:''},ukulele:{feitos:{},melhorTroca:0,notas:''},avisos:{praticaAtivo:false,praticaHora:'19:30',dinheiroAtivo:true},anotacoes:[]};
+/* Carrega do aparelho: vale a cópia mais nova entre a principal e o
+   espelho durável (KEY+'-espelho', {t,estado}); os tombstones de compras
+   dos DOIS são sempre unidos, pra uma cópia velha nunca ressuscitar
+   item limpo/apagado. */
+try{
+ var salvoPrincipal=JSON.parse(localStorage.getItem(KEY)||'null');
+ var espelhoSalvo=JSON.parse(localStorage.getItem(ESPELHO)||'null');
+ var tPrincipal=Number(localStorage.getItem(SALVO_EM))||0;
+ var escolhido=salvoPrincipal;
+ if(espelhoSalvo&&espelhoSalvo.estado&&(!salvoPrincipal||(Number(espelhoSalvo.t)||0)>tPrincipal))escolhido=espelhoSalvo.estado;
+ if(escolhido)S=Object.assign(S,escolhido);
+ S.comprasApagadas=unirComprasApagadas(salvoPrincipal&&salvoPrincipal.comprasApagadas,espelhoSalvo&&espelhoSalvo.estado&&espelhoSalvo.estado.comprasApagadas);
+ if(Array.isArray(S.compras))S.compras=filtrarComprasApagadas(S.compras,S.comprasApagadas);
+}catch(e){}
 var tab='inicio',editandoConta=-1,editandoSaida=-1;
 var ABAS=[['inicio','🏠','Início'],['anotacoes','📝','Anotações'],['calendario','📅','Calendário'],['violao','🎸','Violão'],['ukulele','🌺','Ukulele'],['compras','🛒','Compras'],['cachorro','🐶','Cachorro'],['dinheiro','💰','Dinheiro do mês']];
 function $(s){return document.querySelector(s)}
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function hoje(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function fmtData(iso){if(!iso)return'';var p=iso.split('-');return p[2]+'/'+p[1]+'/'+p[0]}
-function estadoNuvem(){var c=JSON.parse(JSON.stringify(S));(c.guardados||[]).forEach(function(g){delete g.img});return c}
-function save(){localStorage.setItem(KEY,JSON.stringify(S));if(navigator.onLine&&window.fbSave)window.fbSave(estadoNuvem());else localStorage.setItem(PEND,'1')}
+function estadoNuvem(){var c=JSON.parse(JSON.stringify(S));c.comprasApagadas=normalizarComprasApagadas(c.comprasApagadas);if(Array.isArray(c.compras))c.compras=filtrarComprasApagadas(c.compras,c.comprasApagadas);(c.guardados||[]).forEach(function(g){delete g.img});return c}
+function avisarFalhaSalvar(msg){var e=document.getElementById('avisoSalvar');if(e){e.textContent='⚠️ '+msg;e.style.display='block'}}
+window.avisarFalhaSalvar=avisarFalhaSalvar;
+/* Grava no aparelho na cópia principal E no espelho durável. Se a
+   principal falhar (ex.: armazenamento cheio), avisa na tela em vez de
+   fingir que salvou — o espelho guarda a última versão boa. */
+function gravarLocal(){
+ S.comprasApagadas=normalizarComprasApagadas(S.comprasApagadas);
+ if(Array.isArray(S.compras))S.compras=filtrarComprasApagadas(S.compras,S.comprasApagadas);
+ var agora=Date.now(),espelhoOk=false;
+ try{localStorage.setItem(ESPELHO,JSON.stringify({t:agora,estado:S}));espelhoOk=true}catch(e){}
+ try{
+  localStorage.setItem(KEY,JSON.stringify(S));
+  try{localStorage.setItem(SALVO_EM,String(agora))}catch(e){}
+  var aviso=document.getElementById('avisoSalvar');if(aviso)aviso.style.display='none';
+  return true;
+ }catch(e){
+  try{localStorage.setItem(PEND,'1')}catch(e2){}
+  avisarFalhaSalvar(espelhoOk?'Não consegui salvar do jeito normal neste aparelho, mas guardei uma cópia de segurança aqui mesmo. Se puder, libera um espacinho e abre o app de novo.':'Não consegui salvar neste aparelho agora. Não fecha o app ainda: libera um espacinho e toca em qualquer coisa pra tentar de novo.');
+  return false;
+ }
+}
+function save(){var ok=gravarLocal();if(navigator.onLine&&window.fbSave)window.fbSave(estadoNuvem());else{try{localStorage.setItem(PEND,'1')}catch(e){}}return ok}
+/* Ao sair/esconder o app, regrava na hora (sem esperar o debounce da
+   nuvem): limpar comprados e fechar em seguida não perde o tombstone. */
+function regravarAoSair(){gravarLocal();if(window.fbFlush)window.fbFlush();else if(navigator.onLine&&window.fbSave){try{if(localStorage.getItem(PEND)==='1')window.fbSave(estadoNuvem())}catch(e){}}}
+window.addEventListener('pagehide',regravarAoSair);
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')regravarAoSair()});
 /* ===== Sincronização por UNIÃO (GitHub ⇄ espaço da Muse, mesmo documento
    users/{uid}/cantinho/data) — nada de um lado apaga o do outro:
    - objetos são mesclados recursivamente, campo a campo;
@@ -145,8 +187,8 @@ function save(){localStorage.setItem(KEY,JSON.stringify(S));if(navigator.onLine&
    lados é que um precisa vencer: com pendente offline, vence o aparelho
    (foi o que ela acabou de mexer sem internet); sem pendente, vence a
    nuvem (foi o que ela mexeu por último no espaço). Item que só existe
-   de um lado nunca some — por isso apagar de um lado só pode trazer o
-   item de volta na próxima sincronização: é o preço de nunca perder. */
+   de um lado nunca some — EXCEÇÃO: compras limpas/apagadas têm
+   tombstone (ver comprasApagadas abaixo) e nunca ressuscitam. */
 function cloneEstado(v){return v==null?v:JSON.parse(JSON.stringify(v))}
 function ehObjeto(v){return !!v&&typeof v==='object'&&!Array.isArray(v)}
 function valorVazio(v){return v==null||v===''||(Array.isArray(v)&&!v.length)||(ehObjeto(v)&&!Object.keys(v).length)}
@@ -167,11 +209,93 @@ function chaveNatural(lista,item){
  if(nome)return lista+':nome:'+nome;
  return lista+':json:'+JSON.stringify(item);
 }
+/* ===== Tombstone de compras: campo `comprasApagadas` =====
+   FORMATO (o espaço da Muse deve usar EXATAMENTE igual): dentro do
+   estado salvo no documento users/{uid}/cantinho/data (campo `state`,
+   JSON), `comprasApagadas` é uma LISTA de objetos:
+     {id: string, apagadoEm: number (ms desde epoch), chave: string}
+   - id: String(item.id) do item limpo/apagado ('' se o item antigo não
+     tinha id);
+   - apagadoEm: Date.now() do momento de limpar/apagar;
+   - chave: chave natural 'compras:<nome>|<comodo>|<qtd>' (minúsculas,
+     sem espaços nas pontas) — cobre item antigo sem id vindo da nuvem.
+   Regras dos dois lados:
+   - "Limpar os já comprados" e "Apagar" registram um tombstone por item
+     ANTES de tirar da lista, e salvam (aparelho + nuvem);
+   - toda união (local ⇄ nuvem ⇄ outra instância) primeiro UNE os
+     tombstones dos dois lados (por id, fica o maior apagadoEm) e depois
+     REMOVE de `compras` qualquer item cujo id esteja tombstonado, ou
+     cuja chave bata com um tombstone e ele não tenha sido criado depois
+     do apagadoEm;
+   - re-adicionar o mesmo nome de propósito funciona: item novo ganha id
+     NOVO (nunca reaproveitar id tombstonado) e `criadoEm` (ms) maior que
+     o apagadoEm do tombstone daquela chave;
+   - tombstones não são podados (lista pequena; podar arrisca ressuscitar
+     item de uma cópia velha). Na leitura, também aceitamos o formato
+     mapa {id: apagadoEm} ou {id:{apagadoEm,chave}} e normalizamos pra
+     lista ao salvar. */
+function normalizarComprasApagadas(v){
+ var entradas=[];
+ if(Array.isArray(v))entradas=v;
+ else if(ehObjeto(v))Object.keys(v).forEach(function(id){
+  var val=v[id];
+  if(ehObjeto(val))entradas.push({id:id,apagadoEm:val.apagadoEm,chave:val.chave});
+  else entradas.push({id:id,apagadoEm:val});
+ });
+ var mapa={},ordem=[];
+ entradas.forEach(function(e){
+  if(!ehObjeto(e))return;
+  var id=e.id==null?'':String(e.id);
+  var chave=typeof e.chave==='string'?e.chave:'';
+  if(!id&&!chave)return;
+  var k=id?'id:'+id:'chave:'+chave;
+  var apagadoEm=Number(e.apagadoEm)||0;
+  if(!(k in mapa)){mapa[k]={id:id,apagadoEm:apagadoEm,chave:chave};ordem.push(k);return}
+  if(apagadoEm>mapa[k].apagadoEm)mapa[k].apagadoEm=apagadoEm;
+  if(chave&&!mapa[k].chave)mapa[k].chave=chave;
+ });
+ return ordem.map(function(k){return mapa[k]}).sort(function(a,b){return a.apagadoEm-b.apagadoEm});
+}
+function unirComprasApagadas(a,b){return normalizarComprasApagadas(normalizarComprasApagadas(a).concat(normalizarComprasApagadas(b)))}
+function criadoEmCompra(item){
+ var c=Number(item&&item.criadoEm)||0;
+ if(c>0)return c;
+ var prefixo=Number(String(item&&item.id==null?'':item.id).split('-')[0])||0;
+ return prefixo>100000000000?prefixo:0;
+}
+function compraApagada(item,apagadas){
+ if(!ehObjeto(item))return false;
+ var lista=normalizarComprasApagadas(apagadas);
+ var id=item.id==null?'':String(item.id);
+ var chave=chaveNatural('compras',item);
+ var criado=criadoEmCompra(item);
+ for(var i=0;i<lista.length;i++){
+  var t=lista[i];
+  if(id&&t.id&&t.id===id)return true;
+  if(t.chave&&t.chave===chave&&!(criado>t.apagadoEm))return true;
+ }
+ return false;
+}
+function filtrarComprasApagadas(compras,apagadas){
+ return (compras||[]).filter(function(c){return !compraApagada(c,apagadas)});
+}
+function registrarCompraApagada(item){
+ if(!ehObjeto(item))return;
+ S.comprasApagadas=unirComprasApagadas(S.comprasApagadas,[{id:item.id==null?'':String(item.id),apagadoEm:Date.now(),chave:chaveNatural('compras',item)}]);
+}
 function mesmoItem(lista,a,b){
- if(ehObjeto(a)&&ehObjeto(b)&&a.id!=null&&a.id!==''&&b.id!=null&&b.id!==''&&String(a.id)===String(b.id))return true;
+ var aId=ehObjeto(a)&&a.id!=null&&a.id!=='',bId=ehObjeto(b)&&b.id!=null&&b.id!=='';
+ if(aId&&bId){
+  if(String(a.id)===String(b.id))return true;
+  /* Compras: ids diferentes = itens diferentes, mesmo com o mesmo nome.
+     Sem isso, re-adicionar "Cafe" fundia com o Cafe velho da nuvem
+     (feito:true) e ele voltava marcado/limpo. */
+  if(lista==='compras')return false;
+ }
  return chaveNatural(lista,a)===chaveNatural(lista,b);
 }
 function unirLista(lista,local,nuvem,pref){
+ if(lista==='comprasApagadas')return unirComprasApagadas(local,nuvem);
  if(lista==='anotacoes'){
   var mapa={},ordem=[];
   (local||[]).concat(nuvem||[]).forEach(function(n){
@@ -227,7 +351,13 @@ function unirValor(campo,local,nuvem,pref,pai){
  return cloneEstado(pref==='nuvem'?nuvem:local);
 }
 window.unirEstados=function(local,nuvem,pref){
- return unirValor('',ehObjeto(local)?local:{},ehObjeto(nuvem)?nuvem:{},pref==='nuvem'?'nuvem':'local','');
+ var unido=unirValor('',ehObjeto(local)?local:{},ehObjeto(nuvem)?nuvem:{},pref==='nuvem'?'nuvem':'local','');
+ /* Tombstone manda na união: une os apagados dos dois lados e tira da
+    lista qualquer compra tombstonada, venha ela do aparelho, da nuvem
+    velha ou de outra instância. */
+ unido.comprasApagadas=unirComprasApagadas(local&&local.comprasApagadas,nuvem&&nuvem.comprasApagadas);
+ if(Array.isArray(unido.compras))unido.compras=filtrarComprasApagadas(unido.compras,unido.comprasApagadas);
+ return unido;
 };
 window.estadoNuvemAtual=estadoNuvem;
 /* Chegou estado da nuvem: une com o do aparelho (nunca sobrescreve),
@@ -238,7 +368,7 @@ window.applyCloudState=function(cloud){
  var pendente=localStorage.getItem(PEND)==='1';
  S=window.unirEstados(S,cloud,pendente?'local':'nuvem');
  gerarRepeticoes();
- localStorage.setItem(KEY,JSON.stringify(S));
+ gravarLocal();
  render();
  localStorage.removeItem(PEND);
  if(window.fbSave)window.fbSave(estadoNuvem());
@@ -253,20 +383,23 @@ window.aplicarEstadoUnido=function(unido){
  (S.guardados||[]).forEach(function(g){
   if(g.img){if(g.id!=null&&g.id!=='')prints['id:'+g.id]=g.img;prints[chaveNatural('guardados',g)]=g.img}
  });
+ var apagadasLocais=S.comprasApagadas;
  S=cloneEstado(unido);
+ S.comprasApagadas=unirComprasApagadas(apagadasLocais,S.comprasApagadas);
+ if(Array.isArray(S.compras))S.compras=filtrarComprasApagadas(S.compras,S.comprasApagadas);
  (S.guardados||[]).forEach(function(g){
   if(!g.img)g.img=prints['id:'+g.id]||prints[chaveNatural('guardados',g)]||g.img;
   if(!g.img)delete g.img;
  });
  gerarRepeticoes();
- localStorage.setItem(KEY,JSON.stringify(S));
+ gravarLocal();
  render();
 };
 function go(t){if(window.pararSons)pararSons();tab=t;fecharGaveta();render();window.scrollTo(0,0)}
 function abrirGaveta(){$('#veu').style.display='block';$('#gaveta').classList.add('aberta')}
 function fecharGaveta(){var v=$('#veu'),g=$('#gaveta');if(v)v.style.display='none';if(g)g.classList.remove('aberta')}
 function vazio(msg){return '<div class="vazio">'+msg+'</div>'}
-function renderNav(){$('#gaveta').innerHTML='<button class="fechar" aria-label="Fechar menu" onclick="fecharGaveta()">✕</button><h2>🌸 Cantinho da Flávia</h2><p class="mu">Tudo aqui nos três pontinhos ⋯</p>'+ABAS.map(function(a){return '<button class="itemMenu '+(tab===a[0]?'on':'')+'" onclick="go(\''+a[0]+'\')"><span class="ic">'+a[1]+'</span>'+a[2]+'</button>'}).join('')+'<p class="mu" style="margin-top:14px">Versão 2.4 · 📝 Anotações + 📅 Calendário com feriados · funciona sem internet depois de abrir uma vez com internet</p>'}
+function renderNav(){$('#gaveta').innerHTML='<button class="fechar" aria-label="Fechar menu" onclick="fecharGaveta()">✕</button><h2>🌸 Cantinho da Flávia</h2><p class="mu">Tudo aqui nos três pontinhos ⋯</p>'+ABAS.map(function(a){return '<button class="itemMenu '+(tab===a[0]?'on':'')+'" onclick="go(\''+a[0]+'\')"><span class="ic">'+a[1]+'</span>'+a[2]+'</button>'}).join('')+'<p class="mu" style="margin-top:14px">Versão 2.5 · compras limpas/apagadas não voltam mais · funciona sem internet depois de abrir uma vez com internet</p>'}
 function pontinhosFerias(feitos){var h='<div class="pontinhos">';for(var i=0;i<15;i++)h+='<i class="'+(i<feitos?'on':'')+'"></i>';return h+'</div>'}
 function feriasTexto(){
  var ini=new Date(2026,11,21),fim=new Date(2027,0,4),agora=new Date();agora.setHours(0,0,0,0);
@@ -292,7 +425,7 @@ function empurraozinho(){
 }
 function telaInicio(){
  var f=frasesChines();
- var pend=S.compras.filter(function(c){return !c.feito}).length;
+ var pend=S.compras.filter(function(c){return !c.feito&&!compraApagada(c,S.comprasApagadas)}).length;
  var pv=musProgresso('violao'),pu=musProgresso('ukulele');
  var pc=proximoCuidado();
  var mes=hoje().slice(0,7);
@@ -311,7 +444,7 @@ function telaInicio(){
  +'<section class="card"><p class="rotulo">📱 Instalar no celular</p><p class="mu">Funciona sem internet depois de abrir uma vez com internet. Se trocar de aparelho, abre o mesmo link e entra com sua conta aqui embaixo pra recuperar tudo.</p><div class="row"><button onclick="installApp()">Instalar agora</button></div><p class="mu" id="installMsg">No Redmi: abre este link no Chrome → toca nos três pontinhos ⋮ → “Adicionar à tela inicial”.</p></section>'
  +'<section class="card"><p class="rotulo">☁️ Sua conta (opcional)</p><p class="mu">Sem entrar, tudo fica salvo neste aparelho. Entrando com a mesma conta dos outros apps, suas coisas salvam na nuvem.</p><div id="fbBox"><p class="mu">Carregando a entrada... se estiver sem internet, ela aparece quando a conexão voltar.</p></div></section>';
 }
-function apagar(lista,i){if(!confirm('Apagar mesmo?'))return;S[lista].splice(i,1);save();render()}
+function apagar(lista,i){if(!confirm('Apagar mesmo?'))return;if(lista==='compras'&&S.compras[i])registrarCompraApagada(S.compras[i]);S[lista].splice(i,1);save();render()}
 
 /* ===== Anotações tipo Keep: cartões, fixar, cor, busca.
    Mesmo modelo do espaço da Muse: S.anotacoes sincroniza no documento
@@ -494,16 +627,32 @@ function calRolarMes(){
 function telaCompras(){
  var comodos=['Mercado','Cozinha','Banheiro','Quarto','Sala','Limpeza','Cachorro','Outros'];
  var grupos=comodos.map(function(c){
-  var itens=S.compras.map(function(x,i){return{x:x,i:i}}).filter(function(y){return y.x.comodo===c});
+  var itens=S.compras.map(function(x,i){return{x:x,i:i}}).filter(function(y){return y.x.comodo===c&&!compraApagada(y.x,S.comprasApagadas)});
   if(!itens.length)return '';
   return '<h3>'+c+'</h3>'+itens.map(function(y){return '<div class="item"><label><input type="checkbox" style="width:auto" '+(y.x.feito?'checked':'')+' onchange="comprar('+y.i+')"> <b class="'+(y.x.feito?'feito':'')+'">'+esc(y.x.nome)+'</b></label>'+(y.x.qtd?'<span class="tag">'+esc(y.x.qtd)+'</span>':'')+' <button class="ghost s" onclick="apagar(\'compras\','+y.i+')">Apagar</button></div>'}).join('');
  }).join('');
  return '<section class="card"><h2>🛒 Compras da casa</h2>'+(grupos||vazio('Lista vazia — que beleza!'))+'<button class="ghost" onclick="limparComprados()">Limpar os já comprados</button></section>'
  +'<section class="card"><h2>➕ Adicionar item</h2><input id="compNome" placeholder="O que comprar"><div class="row"><select id="compComodo">'+comodos.map(function(c){return '<option>'+c+'</option>'}).join('')+'</select><input id="compQtd" placeholder="Qtd."></div><button onclick="addCompra()">Adicionar</button></section>';
 }
-function addCompra(){var n=$('#compNome').value.trim();if(!n)return;S.compras.unshift({id:Date.now(),nome:n,comodo:$('#compComodo').value,qtd:$('#compQtd').value.trim(),feito:false});save();render()}
+function addCompra(){
+ var n=$('#compNome').value.trim();if(!n)return;
+ var comodo=$('#compComodo').value,qtd=$('#compQtd').value.trim();
+ /* Re-adicionar de propósito: id novo + criadoEm depois de qualquer
+    tombstone da mesma chave, pra não ser confundido com o item velho. */
+ var chave=chaveNatural('compras',{nome:n,comodo:comodo,qtd:qtd});
+ var agora=Date.now();
+ normalizarComprasApagadas(S.comprasApagadas).forEach(function(t){if(t.chave===chave&&agora<=t.apagadoEm)agora=t.apagadoEm+1});
+ S.compras.unshift({id:agora+'-'+Math.random().toString(36).slice(2,7),nome:n,comodo:comodo,qtd:qtd,feito:false,criadoEm:agora});
+ save();render();
+}
 function comprar(i){S.compras[i].feito=!S.compras[i].feito;save();render()}
-function limparComprados(){S.compras=S.compras.filter(function(c){return !c.feito});save();render()}
+function limparComprados(){
+ var comprados=S.compras.filter(function(c){return c.feito});
+ if(!comprados.length)return;
+ comprados.forEach(registrarCompraApagada);
+ S.compras=S.compras.filter(function(c){return !c.feito});
+ save();render();
+}
 function telaCachorro(){
  var pc=proximoCuidado();
  var regs=S.cachorro.length?S.cachorro.map(function(c,i){
@@ -1013,21 +1162,42 @@ import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,sendPasswo
 import {getFirestore,doc,getDoc,setDoc} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 const firebaseConfig={apiKey:"AIzaSyC1LC72HxyFa3RTHy1D8IzL_hfCCd7a6us",authDomain:"meu-projeto-de-saude.firebaseapp.com",projectId:"meu-projeto-de-saude",storageBucket:"meu-projeto-de-saude.firebasestorage.app",messagingSenderId:"638848839267",appId:"1:638848839267:web:3eb054f47b772bffa55256"};
 const app=initializeApp(firebaseConfig);const auth=getAuth(app);const db=getFirestore(app);
-let uid=null,saveTimer=null,userEmail=null;
+let uid=null,saveTimer=null,userEmail=null,estadoPendenteNuvem=null;
+async function executarFbSave(state){
+ var meuUid=uid;
+ if(!meuUid||!state){localStorage.setItem('cantinho-pendente','1');return}
+ try{
+  var snap=await getDoc(doc(db,'users',meuUid,'cantinho','data'));
+  var unido=state;
+  /* unirEstados respeita comprasApagadas: nuvem velha com item limpo
+     não ressuscita nem aqui nem no aplicarEstadoUnido abaixo. */
+  if(snap.exists()&&snap.data().state){try{unido=window.unirEstados(state,JSON.parse(snap.data().state),'local')}catch(e){}}
+  await setDoc(doc(db,'users',meuUid,'cantinho','data'),{state:JSON.stringify(unido),t:Date.now()});
+  localStorage.removeItem('cantinho-pendente');
+  if(JSON.stringify(unido)!==JSON.stringify(state)&&window.aplicarEstadoUnido&&window.estadoNuvemAtual&&JSON.stringify(window.estadoNuvemAtual())===JSON.stringify(state))window.aplicarEstadoUnido(unido);
+ }catch(e){
+  localStorage.setItem('cantinho-pendente','1');
+  if(navigator.onLine&&window.avisarFalhaSalvar)window.avisarFalhaSalvar('Não consegui salvar na nuvem agora. Tá tudo guardado neste aparelho e tento de novo sozinho quando der.');
+ }
+}
 window.fbSave=function(state){
+ estadoPendenteNuvem=state;
  if(!uid){localStorage.setItem('cantinho-pendente','1');return}
  clearTimeout(saveTimer);
- saveTimer=setTimeout(async function(){
-  var meuUid=uid;
-  try{
-   var snap=await getDoc(doc(db,'users',meuUid,'cantinho','data'));
-   var unido=state;
-   if(snap.exists()&&snap.data().state){try{unido=window.unirEstados(state,JSON.parse(snap.data().state),'local')}catch(e){}}
-   await setDoc(doc(db,'users',meuUid,'cantinho','data'),{state:JSON.stringify(unido),t:Date.now()});
-   localStorage.removeItem('cantinho-pendente');
-   if(JSON.stringify(unido)!==JSON.stringify(state)&&window.aplicarEstadoUnido&&window.estadoNuvemAtual&&JSON.stringify(window.estadoNuvemAtual())===JSON.stringify(state))window.aplicarEstadoUnido(unido);
-  }catch(e){localStorage.setItem('cantinho-pendente','1')}
+ saveTimer=setTimeout(function(){
+  saveTimer=null;
+  var pendente=estadoPendenteNuvem;estadoPendenteNuvem=null;
+  executarFbSave(pendente);
  },800);
+};
+/* Ao sair/esconder o app: dispara o salvar pendente na hora, sem
+   esperar os 800ms do debounce. */
+window.fbFlush=function(){
+ if(saveTimer){clearTimeout(saveTimer);saveTimer=null}
+ if(estadoPendenteNuvem){
+  var pendente=estadoPendenteNuvem;estadoPendenteNuvem=null;
+  executarFbSave(pendente);
+ }
 };
 window.fbSyncNow=async function(){
  if(!uid)return;
