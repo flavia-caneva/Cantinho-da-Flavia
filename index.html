@@ -118,7 +118,7 @@ input[type=range]{accent-color:var(--rosa2)}
 <script>
 var KEY='cantinho-da-flavia-v1',PEND='cantinho-pendente';
 var ESPELHO=KEY+'-espelho',SALVO_EM=KEY+'-salvo-em';
-var S={projetos:[],receitasCroche:[],fios:[],receitas:[],compras:[],comprasApagadas:[],cachorroNome:'',cachorro:[],guardados:[],contas:[],entradas:[],saidas:[],violao:{feitos:{},melhorTroca:0,notas:''},ukulele:{feitos:{},melhorTroca:0,notas:''},avisos:{praticaAtivo:false,praticaHora:'19:30',dinheiroAtivo:true},anotacoes:[]};
+var S={projetos:[],receitasCroche:[],fios:[],receitas:[],compras:[],comprasApagadas:[],cachorroNome:'',cachorro:[],guardados:[],contas:[],entradas:[],saidas:[],violao:{feitos:{},melhorTroca:0,notas:''},ukulele:{feitos:{},melhorTroca:0,notas:''},avisos:{praticaAtivo:false,praticaHora:'19:30',dinheiroAtivo:true},anotacoes:[],organizacao:{}};
 /* Carrega do aparelho: vale a cópia mais nova entre a principal e o
    espelho durável (KEY+'-espelho', {t,estado}); os tombstones de compras
    dos DOIS são sempre unidos, pra uma cópia velha nunca ressuscitar
@@ -134,7 +134,7 @@ try{
  if(Array.isArray(S.compras))S.compras=filtrarComprasApagadas(S.compras,S.comprasApagadas);
 }catch(e){}
 var tab='inicio',editandoConta=-1,editandoSaida=-1;
-var ABAS=[['inicio','🏠','Início'],['anotacoes','📝','Anotações'],['calendario','📅','Calendário'],['violao','🎸','Violão'],['ukulele','🌺','Ukulele'],['compras','🛒','Compras'],['cachorro','🐶','Cachorro'],['dinheiro','💰','Dinheiro do mês']];
+var ABAS=[['inicio','🏠','Início'],['anotacoes','📝','Anotações'],['calendario','📅','Calendário'],['violao','🎸','Violão'],['ukulele','🌺','Ukulele'],['compras','🛒','Compras'],['cachorro','🐶','Cachorro'],['dinheiro','💰','Dinheiro do mês'],['organizacao','📋','Organização']];
 function $(s){return document.querySelector(s)}
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function hoje(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -352,6 +352,7 @@ function unirValor(campo,local,nuvem,pref,pai){
 }
 window.unirEstados=function(local,nuvem,pref){
  var unido=unirValor('',ehObjeto(local)?local:{},ehObjeto(nuvem)?nuvem:{},pref==='nuvem'?'nuvem':'local','');
+ unido.organizacao=orgUnir(local&&local.organizacao,nuvem&&nuvem.organizacao);
  /* Tombstone manda na união: une os apagados dos dois lados e tira da
     lista qualquer compra tombstonada, venha ela do aparelho, da nuvem
     velha ou de outra instância. */
@@ -399,7 +400,7 @@ function go(t){if(window.pararSons)pararSons();tab=t;fecharGaveta();render();win
 function abrirGaveta(){$('#veu').style.display='block';$('#gaveta').classList.add('aberta')}
 function fecharGaveta(){var v=$('#veu'),g=$('#gaveta');if(v)v.style.display='none';if(g)g.classList.remove('aberta')}
 function vazio(msg){return '<div class="vazio">'+msg+'</div>'}
-function renderNav(){$('#gaveta').innerHTML='<button class="fechar" aria-label="Fechar menu" onclick="fecharGaveta()">✕</button><h2>🌸 Cantinho da Flávia</h2><p class="mu">Tudo aqui nos três pontinhos ⋯</p>'+ABAS.map(function(a){return '<button class="itemMenu '+(tab===a[0]?'on':'')+'" onclick="go(\''+a[0]+'\')"><span class="ic">'+a[1]+'</span>'+a[2]+'</button>'}).join('')+'<p class="mu" style="margin-top:14px">Versão 2.5 · compras limpas/apagadas não voltam mais · funciona sem internet depois de abrir uma vez com internet</p>'}
+function renderNav(){$('#gaveta').innerHTML='<button class="fechar" aria-label="Fechar menu" onclick="fecharGaveta()">✕</button><h2>🌸 Cantinho da Flávia</h2><p class="mu">Tudo aqui nos três pontinhos ⋯</p>'+ABAS.map(function(a){return '<button class="itemMenu '+(tab===a[0]?'on':'')+'" onclick="go(\''+a[0]+'\')"><span class="ic">'+a[1]+'</span>'+a[2]+'</button>'}).join('')+'<p class="mu" style="margin-top:14px">Versão 2.6 · organização não voltam mais · funciona sem internet depois de abrir uma vez com internet</p>'}
 function pontinhosFerias(feitos){var h='<div class="pontinhos">';for(var i=0;i<15;i++)h+='<i class="'+(i<feitos?'on':'')+'"></i>';return h+'</div>'}
 function feriasTexto(){
  var ini=new Date(2026,11,21),fim=new Date(2027,0,4),agora=new Date();agora.setHours(0,0,0,0);
@@ -439,7 +440,7 @@ function telaInicio(){
  +'<section class="card">'+feriasTexto()+'</section>'
  +empurraozinho()
  +'<section class="card"><p class="rotulo">Frasezinha de chinês</p><div class="pinyin">'+f[0]+' '+f[1]+'</div><p class="mu">'+f[2]+' — ouve na cabeça e repete de leve.</p></section>'
- +'<section class="card"><p class="rotulo">Resumo do cantinho</p>'+resumo+'</section>'
+ +'<section class="card"><p class="rotulo">Resumo do cantinho</p>'+resumo+orgResumo()+'</section>'
  +telaAvisos()
  +'<section class="card"><p class="rotulo">📱 Instalar no celular</p><p class="mu">Funciona sem internet depois de abrir uma vez com internet. Se trocar de aparelho, abre o mesmo link e entra com sua conta aqui embaixo pra recuperar tudo.</p><div class="row"><button onclick="installApp()">Instalar agora</button></div><p class="mu" id="installMsg">No Redmi: abre este link no Chrome → toca nos três pontinhos ⋮ → “Adicionar à tela inicial”.</p></section>'
  +'<section class="card"><p class="rotulo">☁️ Sua conta (opcional)</p><p class="mu">Sem entrar, tudo fica salvo neste aparelho. Entrando com a mesma conta dos outros apps, suas coisas salvam na nuvem.</p><div id="fbBox"><p class="mu">Carregando a entrada... se estiver sem internet, ela aparece quando a conexão voltar.</p></div></section>';
@@ -1087,7 +1088,7 @@ function telaDinheiro(){
  +'<div class="item">🛍️ Saídas do mês: <b>'+moeda(totalSaidas)+'</b></div>'
  +'<div class="item">📌 Ainda falta pagar de contas: <b>'+moeda(falta)+'</b></div>'
  +'<p class="mu">Saldo = o que entrou − contas do mês − saídas do mês.</p></section>'
- +'<section class="card"><h2>🧾 Contas a pagar</h2>'+contas
+ +'<section class="card"><h2>🧾 Contas a pagar</h2>'+orgContas()+contas
  +formConta()+'</section>'
  +'<section class="card"><h2>🛍️ Saídas do dia a dia</h2>'
  +'<p class="mu">Total de saídas deste mês: <b>'+moeda(totalSaidas)+'</b> ('+saidasMes.length+(saidasMes.length===1?' saída':' saídas')+')</p>'
@@ -1136,9 +1137,55 @@ function addSaida(){
  else S.saidas.unshift(Object.assign({id:Date.now()},dados));
  save();render();
 }
+/* Organização: cada registro é mesclado integralmente por última edição,
+   inclusive os tombstones. Não interfere nas listas antigas. */
+function orgUnir(a,b){var r={};[a||{},b||{}].forEach(function(o){Object.keys(o).forEach(function(k){var x=o[k];if(x&&(!r[k]||Number(x.at)>Number(r[k].at)||(Number(x.at)===Number(r[k].at)&&(!r[k].apagado||x.apagado))))r[k]=cloneEstado(x)})});return r}
+function orgDados(){if(!ehObjeto(S.organizacao))S.organizacao={};return S.organizacao}
+function orgItens(tipo){var o=orgDados();return Object.keys(o).map(function(k){return o[k]}).filter(function(x){return x&&!x.apagado&&x.tipo===tipo}).sort(function(a,b){return (a.data||'').localeCompare(b.data||'')||a.nome.localeCompare(b.nome)})}
+function orgVal(id){return ($('#'+id)||{}).value||''}
+function orgNumero(id){var v=orgVal(id).trim();var n=Number(v.includes(',')?v.replace(/\./g,'').replace(',','.'):v);return Number.isFinite(n)?Math.max(0,n):0}
+var orgAberto={},orgEditando={};
+function orgSalvar(tipo){
+ var nome=orgVal('orgNome-'+tipo).trim();if(!nome){alert('Escreva um nome.');return}
+ var dados=orgDados(),id=orgEditando[tipo]||('org-'+Date.now()+'-'+Math.random().toString(36).slice(2,9)),ant=dados[id]||{};
+ var data=orgVal('orgData-'+tipo)||hoje();
+ dados[id]={id:id,tipo:tipo,nome:nome,data:data,periodo:orgVal('orgPeriodo-'+tipo)||'unica',valor:orgNumero('orgValor-'+tipo),atual:orgNumero('orgAtual-'+tipo),nota:orgVal('orgNota-'+tipo).trim(),feito:ant.feito||false,at:Date.now()};
+ if(tipo==='croche')dados[id].atual=Math.min(100,dados[id].atual);
+ delete orgEditando[tipo];orgAberto[tipo]=true;save();render()
+}
+function orgEditar(tipo,id){orgEditando[tipo]=id;orgAberto[tipo]=true;render()}
+function orgCancelar(tipo){delete orgEditando[tipo];orgAberto[tipo]=true;render()}
+function orgApagar(tipo,id){if(!confirm('Excluir este registro?'))return;var x=orgDados()[id];if(!x)return;x.apagado=true;x.at=Date.now();orgAberto[tipo]=true;save();render()}
+function orgProxima(data,p){var d=new Date((data||hoje())+'T12:00:00');if(p==='diaria')d.setDate(d.getDate()+1);else if(p==='semanal')d.setDate(d.getDate()+7);else if(p==='mensal'){var dia=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+1);var ultimo=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(dia,ultimo))}return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function orgConcluir(tipo,id){var x=orgDados()[id];if(!x)return;if(tipo==='tarefa'&&x.periodo!=='unica'){x.data=orgProxima(x.data<hoje()?hoje():x.data,x.periodo);x.feito=false}else{x.feito=!x.feito}x.at=Date.now();orgAberto[tipo]=true;save();render()}
+function orgContas(){var hojeIso=hoje(),limite=orgProxima(hojeIso,'semanal');var lista=(S.contas||[]).filter(function(c){return !c.pago&&c.venc&&c.venc<=limite}).sort(function(a,b){return a.venc.localeCompare(b.venc)});return lista.length?'<div class="item"><b>🔔 Vencidas ou nos próximos 7 dias</b>'+lista.map(function(c){return '<p class="mu">'+esc(c.nome)+' · '+moeda(c.valor)+' · '+fmtData(c.venc)+(c.venc<hojeIso?' · vencida':'')+'</p>'}).join('')+'</div>':'<p class="mu">Nenhuma conta vencida ou a vencer nos próximos 7 dias.</p>'}
+function orgResumo(){var n=orgItens('tarefa').filter(function(x){return !x.feito&&x.data<=hoje()}).length;return '<div class="item">📋 Tarefas para hoje ou atrasadas: <b>'+n+'</b> <button class="ghost s" onclick="go(\'organizacao\')">Ver</button></div>'}
+function orgSec(tipo,titulo,descr){
+ var e=orgDados()[orgEditando[tipo]]||{},list=orgItens(tipo),mes=hoje().slice(0,7);
+ if(tipo==='meta')list=list.filter(function(x){return x.data.slice(0,7)===mes||!x.feito});
+ var rows=list.map(function(x){var id=esc(x.id),meta='';
+ if(tipo==='tarefa')meta=fmtData(x.data)+' · '+({unica:'Única',diaria:'Diária',semanal:'Semanal',mensal:'Mensal'}[x.periodo]||'Única');
+ if(tipo==='meta')meta='Prazo: '+fmtData(x.data);
+ if(tipo==='desejo')meta=moeda(x.valor)+(x.data?' · '+fmtData(x.data):'');
+ if(tipo==='croche')meta=x.atual+'% concluído';
+ if(tipo==='reserva')meta=moeda(x.atual)+' de '+moeda(x.valor)+(x.valor?' · '+Math.round(x.atual/x.valor*100)+'%':'');
+ var progress=tipo==='croche'||tipo==='reserva'?'<progress max="100" value="'+Math.min(100,tipo==='croche'?x.atual:x.valor?x.atual/x.valor*100:0)+'" style="width:100%"></progress>':'';
+ return '<div class="item" style="display:block"><b class="'+(x.feito?'feito':'')+'">'+esc(x.nome)+'</b><p class="mu">'+esc(meta)+'</p>'+progress+(x.nota?'<p class="mu">'+esc(x.nota)+'</p>':'')+'<div class="row">'+(['tarefa','meta','desejo'].includes(tipo)?'<button class="s" onclick="orgConcluir(\''+tipo+'\',\''+id+'\')">'+(x.feito?'Reabrir':tipo==='tarefa'&&x.periodo!=='unica'?'Concluir e reagendar':'Concluir')+'</button>':'')+'<button class="ghost s" onclick="orgEditar(\''+tipo+'\',\''+id+'\')">Editar</button><button class="ghost s" onclick="orgApagar(\''+tipo+'\',\''+id+'\')">Excluir</button></div></div>'
+ }).join('');
+ var campos='<input id="orgNome-'+tipo+'" placeholder="Nome" value="'+esc(e.nome||'')+'">';
+ if(['tarefa','meta','desejo'].includes(tipo))campos+='<label class="mu">Data'+(tipo==='meta'?' limite':'')+'</label><input type="date" id="orgData-'+tipo+'" value="'+esc(e.data||hoje())+'">';
+ if(tipo==='tarefa')campos+='<select id="orgPeriodo-tarefa">'+[['unica','Uma vez'],['diaria','Diária'],['semanal','Semanal'],['mensal','Mensal']].map(function(p){return '<option value="'+p[0]+'" '+(e.periodo===p[0]?'selected':'')+'>'+p[1]+'</option>'}).join('')+'</select>';
+ if(tipo==='desejo'||tipo==='reserva')campos+='<label class="mu">'+(tipo==='reserva'?'Meta em R$':'Preço estimado em R$')+'</label><input inputmode="decimal" id="orgValor-'+tipo+'" value="'+esc(e.valor||'')+'">';
+ if(tipo==='croche'||tipo==='reserva')campos+='<label class="mu">'+(tipo==='croche'?'Progresso (%)':'Valor já guardado em R$')+'</label><input inputmode="decimal" id="orgAtual-'+tipo+'" value="'+esc(e.atual||'')+'">';
+ campos+='<textarea id="orgNota-'+tipo+'" placeholder="Observações (opcional)">'+esc(e.nota||'')+'</textarea><div class="row"><button onclick="orgSalvar(\''+tipo+'\')">'+(e.id?'Salvar alteração':'Adicionar')+'</button>'+(e.id?'<button class="ghost" onclick="orgCancelar(\''+tipo+'\')">Cancelar</button>':'')+'</div>';
+ return '<details class="card" '+(orgAberto[tipo]?'open':'')+' ontoggle="orgAberto[\''+tipo+'\']=this.open"><summary style="font-weight:bold;cursor:pointer">'+titulo+' <span class="mu">('+list.length+')</span></summary><p class="mu">'+descr+'</p>'+rows+campos+'</details>';
+}
+function telaOrganizacao(){return '<section class="card"><h2>📋 Organização</h2><p class="mu">Abra apenas a seção que deseja usar.</p></section>'+orgSec('tarefa','🏠 Tarefas domésticas','Organize tarefas únicas ou recorrentes.')+orgSec('meta','🎯 Metas do mês','Acompanhe metas do mês e pendências de meses anteriores.')+orgSec('desejo','🛍️ Lista de desejos','Planeje compras futuras sem misturá-las à lista de mercado.')+orgSec('croche','🧶 Projetos de crochê','Registre o progresso, materiais e observações.')+orgSec('reserva','💰 Reserva e objetivos','Registre manualmente o valor guardado e o objetivo. Não movimenta dinheiro.')+ '<section class="card"><h2>🔔 Contas próximas</h2>'+orgContas()+'</section>'}
+
+
 function render(){
  renderNav();
- var telas={inicio:telaInicio,anotacoes:telaAnotacoes,calendario:telaCalendario,violao:function(){return telaMusica('violao')},ukulele:function(){return telaMusica('ukulele')},compras:telaCompras,cachorro:telaCachorro,dinheiro:telaDinheiro};
+ var telas={inicio:telaInicio,anotacoes:telaAnotacoes,calendario:telaCalendario,violao:function(){return telaMusica('violao')},ukulele:function(){return telaMusica('ukulele')},compras:telaCompras,cachorro:telaCachorro,dinheiro:telaDinheiro,organizacao:telaOrganizacao};
  $('#app').innerHTML=telas[tab]();
  if(tab==='inicio'&&window.fbRender)window.fbRender();
 }
