@@ -23,3 +23,16 @@ test('datas importadas não são inícios até confirmação, conflitos não sob
 test('fim inválido e datas futuras não produzem duração ou estimativa falsa',()=>{
  const d=parse({format:'cantinho-ciclo-v1',entries:[{date:'2025-01-01',start:true,endDate:'2025-02-15'},{date:'2025-02-01',start:true,endDate:'2025-02-08'},{date:'2025-05-01',start:true}],periodRecords:[]});const r=cycleStats(d,'2025-02-03');assert.equal(r.last.start,'2025-02-01');assert.equal(r.bleedingMean,null);assert.equal(r.estimate,'');
 });
+
+const {finishPeriod}=require('../cycle-diary.js');
+test('fim direto preserva todos os campos e impede sobreposição, datas futuras e início inexistente',()=>{
+ const d=parse({format:'cantinho-ciclo-v1',entries:[{date:'2025-01-01',start:true,note:'preservar',source:{period:-2}},{date:'2025-02-01',start:true}],periodRecords:[]});
+ const updated=finishPeriod(d,'2025-01-01','2025-01-05','2025-02-07');
+ assert.equal(updated.entries.find(e=>e.date==='2025-01-01').note,'preservar');
+ assert.equal(updated.entries.find(e=>e.date==='2025-01-01').source.period,-2);
+ assert.equal(cycleStats(updated,'2025-02-07').bleedingMean,5);
+ assert.equal(d.entries.find(e=>e.date==='2025-01-01').endDate,'');
+ assert.throws(()=>finishPeriod(d,'2025-01-01','2025-02-01','2025-02-07'));
+ assert.throws(()=>finishPeriod(d,'2025-02-01','2025-02-08','2025-02-07'));
+ assert.throws(()=>finishPeriod(d,'2025-01-02','2025-01-05','2025-02-07'));
+});

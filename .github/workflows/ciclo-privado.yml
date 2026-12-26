@@ -4,6 +4,7 @@ on:
     branches:
       - diario-ciclo-privado-2026-12-26
       - diario-ciclo-painel-2026-12-26
+      - diario-ciclo-experiencia-2026-12-26
   workflow_dispatch:
 permissions:
   contents: read
