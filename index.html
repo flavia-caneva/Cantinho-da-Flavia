@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.8">
+<meta name="app-version" content="2.9">
 <meta name="theme-color" content="#f3eafd">
 <title>Cantinho da Flávia</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -129,6 +129,7 @@ main{padding-top:4px;padding-bottom:calc(92px + env(safe-area-inset-bottom))}#at
 <div id="avisoSalvar" role="alert"></div>
 <header id="topoApp"><b>Cantinho da Flávia</b><button id="configAtalho" aria-label="Configurações" title="Configurações" onclick="go('config')">⚙</button></header><main id="app"></main>
 <nav id="atalhos" aria-label="Navegação principal"></nav>
+<script src="cycle-diary.js"></script>
 <script>
 var KEY='cantinho-da-flavia-v1',PEND='cantinho-pendente';
 var ESPELHO=KEY+'-espelho',SALVO_EM=KEY+'-salvo-em';
@@ -410,9 +411,9 @@ window.aplicarEstadoUnido=function(unido){
  gravarLocal();
  render();
 };
-function go(t){if(window.pararSons)pararSons();if(t==='dinheiro'){t='organizacao';orgVista='contas'}if(t!=='organizacao')editandoConta=-1;tab=t;render();window.scrollTo(0,0)}
+function go(t){if(tab==='ciclo'&&t!=='ciclo'&&window.Cycle)Cycle.leave();if(window.pararSons)pararSons();if(t==='dinheiro'){t='organizacao';orgVista='contas'}if(t!=='organizacao')editandoConta=-1;tab=t;render();window.scrollTo(0,0)}
 function vazio(msg){return '<div class="vazio">'+msg+'</div>'}
-function navAtual(){return tab==='violao'||tab==='ukulele'?'musica':tab}
+function navAtual(){return tab==='ciclo'?'calendario':tab==='violao'||tab==='ukulele'?'musica':tab}
 var ultimaNav='';
 function renderNav(){var atual=navAtual();if(ultimaNav===atual)return;ultimaNav=atual;
  var fixas=[['inicio','🏠','Início','Início'],['organizacao','📋','Organiz.','Organização'],['compras','🛒','Compras','Compras'],['anotacoes','📝','Notas','Anotações'],['calendario','📅','Agenda','Calendário'],['musica','🎸','Música','Estúdio musical'],['cachorro','🐾','Pet','Cachorro']];
@@ -450,7 +451,7 @@ function telaInicio(){
  +'<section class="card"><h2>Uma frase em mandarim</h2><div class="pinyin">'+esc(f[0])+'<br>'+esc(f[1])+'</div><p class="mu">'+esc(f[2])+'</p></section>';
 }
 function telaConfig(){
- return '<section class="card"><h2>⚙️ Configurações</h2><p class="mu">Versão 2.8</p></section>'+telaAvisos()
+ return '<section class="card"><h2>⚙️ Configurações</h2><p class="mu">Versão 2.9</p></section>'+telaAvisos()
  +'<section class="card"><h2>Instalar no celular</h2><p class="mu">Funciona offline após a primeira visita com internet.</p><button onclick="installApp()">Instalar agora</button><p class="mu" id="installMsg">No Chrome: menu ⋮ → Adicionar à tela inicial.</p></section>'
  +'<section class="card"><h2>☁️ Sua conta (opcional)</h2><p class="mu">Sem login, seus dados ficam neste aparelho. Com login, eles sincronizam com sua conta.</p><div id="fbBox"><p class="mu">Carregando a entrada...</p></div></section>';
 }
@@ -1196,9 +1197,11 @@ var orgVista='tarefas';
 function orgTrocar(v){orgVista=v;editandoConta=-1;render()}
 function telaOrganizacao(){return '<section class="card" style="padding-bottom:10px"><h2>Organização</h2><div class="estudioTabs dois"><button class="'+(orgVista==='tarefas'?'on':'')+'" onclick="orgTrocar(\'tarefas\')">Tarefas domésticas</button><button class="'+(orgVista==='contas'?'on':'')+'" onclick="orgTrocar(\'contas\')">Contas a pagar</button></div></section>'+(orgVista==='tarefas'?orgSec('tarefa','Tarefas','Organize tarefas únicas ou recorrentes.'):telaContas())}
 
+var cycleOldCalendar=telaCalendario;
+telaCalendario=function(){return '<section class="card"><button class="ghost" type="button" onclick="go(\'ciclo\')">Diário do ciclo</button><p class="mu">Registro privado e independente da agenda geral.</p></section>'+cycleOldCalendar()};
 function render(){
  renderNav();
- var telas={inicio:telaInicio,anotacoes:telaAnotacoes,calendario:telaCalendario,musica:telaEstudio,violao:function(){return telaMusica('violao')},ukulele:function(){return telaMusica('ukulele')},compras:telaCompras,cachorro:telaCachorro,organizacao:telaOrganizacao,config:telaConfig};
+ var telas={inicio:telaInicio,anotacoes:telaAnotacoes,calendario:telaCalendario,musica:telaEstudio,violao:function(){return telaMusica('violao')},ukulele:function(){return telaMusica('ukulele')},compras:telaCompras,cachorro:telaCachorro,organizacao:telaOrganizacao,config:telaConfig,ciclo:function(){return window.Cycle?Cycle.view():'<section class="card"><p>Não foi possível carregar o diário. Recarregue com internet.</p></section>'}};
  $('#app').innerHTML=(telas[tab]||telaInicio)();
  if(tab==='config'&&window.fbRender)window.fbRender();
 }
@@ -1275,7 +1278,7 @@ window.fbRender=function(){var box=document.getElementById('fbBox');if(!box)retu
  if(userEmail){box.innerHTML='<p>✅ Entrada feita como <b>'+userEmail+'</b>. Suas coisas salvam na nuvem.</p><button class="s" onclick="fbOut()">Sair</button>'}
  else{box.innerHTML='<input id="fbEmail" type="email" placeholder="Seu e-mail"><input id="fbPass" type="password" placeholder="Sua senha"><div class="row"><button onclick="fbIn()">Entrar</button><button class="ghost" onclick="fbReset()">Esqueci a senha</button></div><p class="mu" id="fbMsg"></p>'}};
 onAuthStateChanged(auth,async function(user){
- uid=user?user.uid:null;userEmail=user?user.email:null;window.fbRender();
+ uid=user?user.uid:null;userEmail=user?user.email:null;window.fbRender();if(window.Cycle)Cycle.auth(uid);
  if(user)window.fbSyncNow();
 });
 </script>

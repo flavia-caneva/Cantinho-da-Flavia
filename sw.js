@@ -1,10 +1,10 @@
-/* Cantinho da Flávia 2.8 — compras limpas/apagadas não voltam (tombstone comprasApagadas) + offline de verdade + avisos com vibração.
+/* Cantinho da Flávia 2.9 — compras limpas/apagadas não voltam (tombstone comprasApagadas) + offline de verdade + avisos com vibração.
    Guarda o app inteiro no aparelho na primeira visita com internet.
    Depois, todas as telas abrem sem internet; só a nuvem espera.
    Avisos: chegam com o app aberto ou em segundo plano; tocar volta pro app.
    Fechado de vez (fora dos recentes), não acorda sozinho sem servidor de push. */
-const CACHE='cantinho-da-flavia-v13';
-const ARQUIVOS=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','inicio.jpg'];
+const CACHE='cantinho-da-flavia-v14';
+const ARQUIVOS=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','inicio.jpg','cycle-diary.js'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(CACHE).then(c=>Promise.all(
     ARQUIVOS.map(a=>c.add(a).catch(()=>{}))
