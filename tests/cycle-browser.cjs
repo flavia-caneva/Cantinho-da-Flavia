@@ -1,0 +1,17 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path');
+(async()=>{
+ const root=path.resolve(__dirname,'..');const server=http.createServer((req,res)=>{const p=req.url==='/'?'index.html':new URL(req.url,'http://localhost').pathname.slice(1),f=path.resolve(root,p);if(!f.startsWith(root+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile()){res.writeHead(404);res.end();return}res.setHeader('content-type',p.endsWith('.js')?'text/javascript':p.endsWith('.html')?'text/html; charset=utf-8':'application/octet-stream');res.end(fs.readFileSync(f))});await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;let browser;
+ try{
+  browser=await chromium.launch({headless:true,args:['--no-sandbox']});const c=await browser.newContext({viewport:{width:393,height:873},serviceWorkers:'block'});
+  await c.route('**/*',async r=>r.request().url().startsWith(url)?r.continue():r.abort());const p=await c.newPage();p.on('dialog',d=>d.accept());
+  await p.goto(url);await p.evaluate(()=>go('calendario'));await p.getByRole('button',{name:'Diário do ciclo',exact:true}).click();await p.getByText('Entre na sua conta para acessar o diário privado neste aparelho.').waitFor();
+  await p.evaluate(()=>Cycle.auth('fake-alice'));await p.locator('#cyclePassword').fill('example-only');await p.locator('#cycleConfirm').fill('example-only');await p.getByRole('button',{name:'Criar diário'}).click();await p.getByRole('button',{name:'Registrar hoje'}).waitFor();
+  await p.getByRole('button',{name:'Registrar hoje'}).click();await p.locator('#cycleFlow').selectOption('leve');await p.locator('#cycleStart').check();await p.locator('#cycleNote').fill('DADO FICTICIO');await p.getByRole('button',{name:'Salvar',exact:true}).click();await p.getByText('Registro salvo neste aparelho.').waitFor();assert.equal(await p.evaluate(()=>localStorage.getItem('cantinho-ciclo-privado-v1:fake-alice').includes('DADO FICTICIO')),false);
+  await p.evaluate(()=>Cycle.auth('fake-bob'));await p.locator('#cycleConfirm').waitFor();assert.equal(await p.getByText('DADO FICTICIO').count(),0);
+  await p.evaluate(()=>Cycle.auth('fake-alice'));await p.locator('#cyclePassword').fill('example-only');await p.getByRole('button',{name:'Desbloquear'}).click();await p.getByRole('button',{name:'Registrar hoje'}).waitFor();
+  const data={format:'cantinho-ciclo-v1',entries:[{date:'2025-01-02',note:'Registro fictício, importado',flow:'nao_informado'}],periodRecords:[{date:'2025-01-01',source:{period:-2}}]};
+  await p.locator('#cycleImport').setInputFiles({name:'fake.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});await p.getByText(/Importação concluída/).waitFor();assert.equal(await p.evaluate(()=>localStorage.getItem('cantinho-ciclo-privado-v1:fake-alice').includes('Registro fictício')),false);
+  await p.evaluate(()=>go('calendario'));await p.getByRole('button',{name:'Diário do ciclo',exact:true}).click();await p.locator('#cyclePassword').waitFor();
+  console.log('PASS: diário móvel, conta isolada, importação, criptografia e bloqueio ao sair.');
+ }finally{if(browser)await browser.close();server.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
