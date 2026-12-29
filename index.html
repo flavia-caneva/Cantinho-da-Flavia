@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.11">
+<meta name="app-version" content="2.12">
 <meta name="theme-color" content="#f3eafd">
 <title>Cantinho da Flávia</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -131,23 +131,54 @@ main{padding-top:4px;padding-bottom:calc(92px + env(safe-area-inset-bottom))}#at
 <nav id="atalhos" aria-label="Navegação principal"></nav>
 <script src="cycle-diary.js"></script>
 <script>
-var KEY='cantinho-da-flavia-v1',PEND='cantinho-pendente';
-var ESPELHO=KEY+'-espelho',SALVO_EM=KEY+'-salvo-em';
-var S={projetos:[],receitasCroche:[],fios:[],receitas:[],compras:[],comprasApagadas:[],cachorroNome:'',cachorro:[],guardados:[],contas:[],entradas:[],saidas:[],violao:{feitos:{},melhorTroca:0,notas:''},ukulele:{feitos:{},melhorTroca:0,notas:''},avisos:{praticaAtivo:false,praticaHora:'19:30',dinheiroAtivo:true},anotacoes:[],organizacao:{}};
-/* Carrega do aparelho: vale a cópia mais nova entre a principal e o
-   espelho durável (KEY+'-espelho', {t,estado}); os tombstones de compras
-   dos DOIS são sempre unidos, pra uma cópia velha nunca ressuscitar
-   item limpo/apagado. */
-try{
- var salvoPrincipal=JSON.parse(localStorage.getItem(KEY)||'null');
- var espelhoSalvo=JSON.parse(localStorage.getItem(ESPELHO)||'null');
- var tPrincipal=Number(localStorage.getItem(SALVO_EM))||0;
- var escolhido=salvoPrincipal;
- if(espelhoSalvo&&espelhoSalvo.estado&&(!salvoPrincipal||(Number(espelhoSalvo.t)||0)>tPrincipal))escolhido=espelhoSalvo.estado;
- if(escolhido)S=Object.assign(S,escolhido);
- S.comprasApagadas=unirComprasApagadas(salvoPrincipal&&salvoPrincipal.comprasApagadas,espelhoSalvo&&espelhoSalvo.estado&&espelhoSalvo.estado.comprasApagadas);
- if(Array.isArray(S.compras))S.compras=filtrarComprasApagadas(S.compras,S.comprasApagadas);
-}catch(e){}
+var LEGACY_KEY='cantinho-da-flavia-v1',LEGACY_CLAIM='cantinho-v2:legacy-claim';
+var profileOwner=null,profileEpoch=0,KEY='',PEND='',ESPELHO='',SALVO_EM='';
+function blankState(){return {projetos:[],receitasCroche:[],fios:[],receitas:[],compras:[],comprasApagadas:[],cachorroNome:'',cachorro:[],guardados:[],contas:[],entradas:[],saidas:[],violao:{feitos:{},melhorTroca:0,notas:''},ukulele:{feitos:{},melhorTroca:0,notas:''},avisos:{praticaAtivo:false,praticaHora:'19:30',dinheiroAtivo:true},anotacoes:[],organizacao:{}}}
+function profileKeys(owner){var k='cantinho-v2:'+(owner?'uid:'+encodeURIComponent(owner):'guest');return {key:k,pending:k+':pending',mirror:k+':mirror',time:k+':saved',notices:k+':notices'}}
+function readState(keys){
+ var principal=null,mirror=null,t=0;
+ try{principal=JSON.parse(localStorage.getItem(keys.key)||'null')}catch(e){}
+ try{mirror=JSON.parse(localStorage.getItem(keys.mirror)||'null')}catch(e){}
+ try{t=Number(localStorage.getItem(keys.time))||0}catch(e){}
+ var chosen=principal;
+ if(mirror&&ehObjeto(mirror.estado)&&(!ehObjeto(principal)||(Number(mirror.t)||0)>t))chosen=mirror.estado;
+ if(!ehObjeto(chosen))return null;
+ var state=Object.assign(blankState(),chosen);
+ state.comprasApagadas=unirComprasApagadas(principal&&principal.comprasApagadas,mirror&&mirror.estado&&mirror.estado.comprasApagadas);
+ if(Array.isArray(state.compras))state.compras=filtrarComprasApagadas(state.compras,state.comprasApagadas);
+ return state;
+}
+function legacyState(){return readState({key:LEGACY_KEY,mirror:LEGACY_KEY+'-espelho',time:LEGACY_KEY+'-salvo-em'})}
+function legacyAvailable(){try{return !localStorage.getItem(LEGACY_CLAIM)&&!!legacyState()}catch(e){return false}}
+function bindProfile(owner){
+ profileOwner=owner||null;profileEpoch++;
+ var k=profileKeys(profileOwner);KEY=k.key;PEND=k.pending;ESPELHO=k.mirror;SALVO_EM=k.time;
+ S=readState(k)||blankState();
+}
+var S=blankState();bindProfile(null);
+function recoverLegacy(){
+ if(!legacyAvailable())return;
+ if(!profileOwner){alert('Entre na sua conta antes de recuperar os registros antigos. A cópia original continua preservada neste aparelho.');return}
+ var owner=profileOwner,epoch=profileEpoch;
+ if(!confirm('Os registros antigos não identificam a conta de origem. Confirma que TODOS esses dados pertencem à sua conta atual? Eles serão unidos aos seus registros atuais. Se não tiver certeza, cancele.'))return;
+ if(owner!==profileOwner||epoch!==profileEpoch||!legacyAvailable())return;
+ var legacy=legacyState();if(!legacy)return;
+ var previous=S;S=window.unirEstados(legacy,S,'nuvem');
+ // As imagens locais não vão para a nuvem, mas devem permanecer nesta recuperação.
+ (legacy.guardados||[]).forEach(function(g){if(!g.img)return;var match=(S.guardados||[]).find(function(x){return g.id!=null&&g.id===x.id||chaveNatural('guardados',g)===chaveNatural('guardados',x)});if(match&&!match.img)match.img=g.img});
+ if(!gravarLocal()){S=previous;return}
+ try{localStorage.setItem(LEGACY_CLAIM,KEY);if(localStorage.getItem(LEGACY_CLAIM)!==KEY)throw Error()}catch(e){S=previous;gravarLocal();alert('Não foi possível confirmar a recuperação. Os dados antigos foram preservados.');return}
+ save();render();
+}
+function switchProfile(owner){
+ if(profileOwner===(owner||null))return;
+ gravarLocal();if(window.pararSons)window.pararSons();if(window.Cycle)Cycle.leave();
+ bindProfile(owner);tab='inicio';editandoConta=-1;editandoSaida=-1;editandoNota=null;corNotaNova='';fixarNotaNova=false;
+ if(typeof orgVista!=='undefined')orgVista='tarefas';
+ if(typeof orgEditando!=='undefined')orgEditando={};if(typeof orgAberto!=='undefined')orgAberto={};
+ gerarRepeticoes();render();
+}
+window.cantinhoProfile=function(){return {owner:profileOwner,epoch:profileEpoch,key:KEY,pending:PEND}};
 var tab='inicio',editandoConta=-1,editandoSaida=-1;
 var ABAS=[['inicio','🏠','Início'],['organizacao','📋','Organização'],['compras','🛒','Compras'],['anotacoes','📝','Anotações'],['calendario','📅','Calendário'],['musica','🎸','Estúdio musical'],['cachorro','🐶','Cachorro'],['config','⚙️','Configurações']];
 function $(s){return document.querySelector(s)}
@@ -176,10 +207,10 @@ function gravarLocal(){
   return false;
  }
 }
-function save(){var ok=gravarLocal();if(navigator.onLine&&window.fbSave)window.fbSave(estadoNuvem());else{try{localStorage.setItem(PEND,'1')}catch(e){}}return ok}
+function save(){var ok=gravarLocal();if(!profileOwner)return ok;try{localStorage.setItem(PEND,'1')}catch(e){}if(navigator.onLine&&window.fbSave)window.fbSave(estadoNuvem());return ok}
 /* Ao sair/esconder o app, regrava na hora (sem esperar o debounce da
    nuvem): limpar comprados e fechar em seguida não perde o tombstone. */
-function regravarAoSair(){gravarLocal();if(window.fbFlush)window.fbFlush();else if(navigator.onLine&&window.fbSave){try{if(localStorage.getItem(PEND)==='1')window.fbSave(estadoNuvem())}catch(e){}}}
+function regravarAoSair(){gravarLocal();if(!profileOwner)return;if(window.fbFlush)window.fbFlush();else if(navigator.onLine&&window.fbSave){try{if(localStorage.getItem(PEND)==='1')window.fbSave(estadoNuvem())}catch(e){}}}
 window.addEventListener('pagehide',regravarAoSair);
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')regravarAoSair()});
 /* ===== Sincronização por UNIÃO (GitHub ⇄ espaço da Muse, mesmo documento
@@ -379,22 +410,20 @@ window.estadoNuvemAtual=estadoNuvem;
 /* Chegou estado da nuvem: une com o do aparelho (nunca sobrescreve),
    guarda a união no aparelho, salva a união de volta na nuvem e limpa
    o pendente (se o salvar de volta falhar, o fbSave marca pendente). */
-window.applyCloudState=function(cloud){
- if(!ehObjeto(cloud))return;
+window.applyCloudState=function(cloud,owner,epoch){
+ if(!profileOwner||owner!==profileOwner||epoch!==profileEpoch||!ehObjeto(cloud))return;
  var pendente=localStorage.getItem(PEND)==='1';
  S=window.unirEstados(S,cloud,pendente?'local':'nuvem');
  gerarRepeticoes();
  gravarLocal();
  render();
- localStorage.removeItem(PEND);
- if(window.fbSave)window.fbSave(estadoNuvem());
- else localStorage.setItem(PEND,'1');
+ if(JSON.stringify(estadoNuvem())!==JSON.stringify(cloud)||pendente){localStorage.setItem(PEND,'1');if(window.fbSave)window.fbSave(estadoNuvem());}
 };
 /* União que voltou do salvar-na-nuvem (fbSave busca a nuvem e une antes
    de gravar): aplica no aparelho sem disparar outro salvar, recolocando
    os prints dos guardados, que nunca sobem pra nuvem. */
-window.aplicarEstadoUnido=function(unido){
- if(!ehObjeto(unido))return;
+window.aplicarEstadoUnido=function(unido,owner,epoch){
+ if(!profileOwner||owner!==profileOwner||epoch!==profileEpoch||!ehObjeto(unido))return;
  var prints={};
  (S.guardados||[]).forEach(function(g){
   if(g.img){if(g.id!=null&&g.id!=='')prints['id:'+g.id]=g.img;prints[chaveNatural('guardados',g)]=g.img}
@@ -451,7 +480,7 @@ function telaInicio(){
  +'<section class="card"><h2>Uma frase em mandarim</h2><div class="pinyin">'+esc(f[0])+'<br>'+esc(f[1])+'</div><p class="mu">'+esc(f[2])+'</p></section>';
 }
 function telaConfig(){
- return '<section class="card"><h2>⚙️ Configurações</h2><p class="mu">Versão 2.11</p></section>'+telaAvisos()
+ return '<section class="card"><h2>⚙️ Configurações</h2><p class="mu">Versão 2.12</p></section>'+telaAvisos()
  +'<section class="card"><h2>Instalar no celular</h2><p class="mu">Funciona offline após a primeira visita com internet.</p><button onclick="installApp()">Instalar agora</button><p class="mu" id="installMsg">No Chrome: menu ⋮ → Adicionar à tela inicial.</p></section>'
  +'<section class="card"><h2>☁️ Sua conta (opcional)</h2><p class="mu">Sem login, seus dados ficam neste aparelho. Com login, eles sincronizam com sua conta.</p><div id="fbBox"><p class="mu">Carregando a entrada...</p></div></section>';
 }
@@ -991,8 +1020,8 @@ function salvarAvisos(){
  a.dinheiroAtivo=!!document.getElementById('avDinheiro').checked;
  save();render();
 }
-function avisoLocal(chave){try{return JSON.parse(localStorage.getItem('cantinho-avisos-local')||'{}')[chave]}catch(e){return null}}
-function marcarAvisoLocal(chave){try{var o=JSON.parse(localStorage.getItem('cantinho-avisos-local')||'{}');o[chave]=hoje();localStorage.setItem('cantinho-avisos-local',JSON.stringify(o))}catch(e){}}
+function avisoLocal(chave){try{return JSON.parse(localStorage.getItem(profileKeys(profileOwner).notices)||'{}')[chave]}catch(e){return null}}
+function marcarAvisoLocal(chave){try{var o=JSON.parse(localStorage.getItem(profileKeys(profileOwner).notices)||'{}');o[chave]=hoje();localStorage.setItem(profileKeys(profileOwner).notices,JSON.stringify(o))}catch(e){}}
 function verificarAvisos(){
  var a=avisosEstado();if(permissaoAviso()!=='granted')return;
  var agora=new Date(),hh=String(agora.getHours()).padStart(2,'0')+':'+String(agora.getMinutes()).padStart(2,'0');
@@ -1202,7 +1231,7 @@ telaCalendario=function(){return '<section class="card"><button class="ghost" ty
 function render(){
  renderNav();
  var telas={inicio:telaInicio,anotacoes:telaAnotacoes,calendario:telaCalendario,musica:telaEstudio,violao:function(){return telaMusica('violao')},ukulele:function(){return telaMusica('ukulele')},compras:telaCompras,cachorro:telaCachorro,organizacao:telaOrganizacao,config:telaConfig,ciclo:function(){return window.Cycle?Cycle.view():'<section class="card"><p>Não foi possível carregar o diário. Recarregue com internet.</p></section>'}};
- $('#app').innerHTML=(telas[tab]||telaInicio)();
+ $('#app').innerHTML=(legacyAvailable()?'<section class="card"><p>Registros antigos deste aparelho foram preservados e não serão misturados automaticamente com outra conta.</p>'+(profileOwner?'<button class="ghost" onclick="recoverLegacy()">Recuperar meus registros antigos</button>':'<button class="ghost" onclick="go(&quot;config&quot;)">Entrar para recuperar</button>')+'</section>':'')+(telas[tab]||telaInicio)();
  if(tab==='config'&&window.fbRender)window.fbRender();
 }
 var deferredInstall=null;
@@ -1222,63 +1251,74 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,sendPasswordResetEmail} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import {getFirestore,doc,getDoc,setDoc} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import {getFirestore,doc,getDoc,runTransaction} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 const firebaseConfig={apiKey:"AIzaSyC1LC72HxyFa3RTHy1D8IzL_hfCCd7a6us",authDomain:"meu-projeto-de-saude.firebaseapp.com",projectId:"meu-projeto-de-saude",storageBucket:"meu-projeto-de-saude.firebasestorage.app",messagingSenderId:"638848839267",appId:"1:638848839267:web:3eb054f47b772bffa55256"};
 const app=initializeApp(firebaseConfig);const auth=getAuth(app);const db=getFirestore(app);
-let uid=null,saveTimer=null,userEmail=null,estadoPendenteNuvem=null;
-async function executarFbSave(state){
- var meuUid=uid;
- if(!meuUid||!state){localStorage.setItem('cantinho-pendente','1');return}
+let uid=null,saveTimer=null,userEmail=null,queued=null,revision=0,writing=false;
+function active(owner,epoch){const p=window.cantinhoProfile();return !!owner&&uid===owner&&auth.currentUser?.uid===owner&&p.owner===owner&&p.epoch===epoch}
+async function executarFbSave(job){
+ if(!job||!active(job.owner,job.epoch))return;
+ if(writing){queued=job;return}
+ writing=true;
  try{
-  var snap=await getDoc(doc(db,'users',meuUid,'cantinho','data'));
-  var unido=state;
-  /* unirEstados respeita comprasApagadas: nuvem velha com item limpo
-     não ressuscita nem aqui nem no aplicarEstadoUnido abaixo. */
-  if(snap.exists()&&snap.data().state){try{unido=window.unirEstados(state,JSON.parse(snap.data().state),'local')}catch(e){}}
-  await setDoc(doc(db,'users',meuUid,'cantinho','data'),{state:JSON.stringify(unido),t:Date.now()});
-  localStorage.removeItem('cantinho-pendente');
-  if(JSON.stringify(unido)!==JSON.stringify(state)&&window.aplicarEstadoUnido&&window.estadoNuvemAtual&&JSON.stringify(window.estadoNuvemAtual())===JSON.stringify(state))window.aplicarEstadoUnido(unido);
+  const ref=doc(db,'users',job.owner,'cantinho','data');
+  const unido=await runTransaction(db,async tx=>{
+   const snap=await tx.get(ref);
+   if(!active(job.owner,job.epoch))throw Error('Conta alterada');
+   let result=job.state;
+   if(snap.exists()){
+    const remote=JSON.parse(snap.data().state);
+    if(!ehObjeto(remote))throw Error('Estado remoto inválido');
+    result=window.unirEstados(job.state,remote,'local');
+   }
+   tx.set(ref,{state:JSON.stringify(result),t:Date.now()});
+   return result;
+  });
+  if(active(job.owner,job.epoch)&&job.rev===revision){
+   localStorage.removeItem(job.pending);
+   if(JSON.stringify(unido)!==JSON.stringify(job.state)&&JSON.stringify(window.estadoNuvemAtual())===JSON.stringify(job.state))window.aplicarEstadoUnido(unido,job.owner,job.epoch);
+  }
  }catch(e){
-  localStorage.setItem('cantinho-pendente','1');
-  if(navigator.onLine&&window.avisarFalhaSalvar)window.avisarFalhaSalvar('Não consegui salvar na nuvem agora. Tá tudo guardado neste aparelho e tento de novo sozinho quando der.');
+  if(active(job.owner,job.epoch)){
+   try{localStorage.setItem(job.pending,'1')}catch(e){}
+   if(navigator.onLine)window.avisarFalhaSalvar('Não consegui sincronizar agora. Confira a cópia deste aparelho e tente novamente quando estiver online.');
+  }
+ }finally{
+  writing=false;
+  if(queued&&!saveTimer){const next=queued;queued=null;executarFbSave(next)}
  }
 }
 window.fbSave=function(state){
- estadoPendenteNuvem=state;
- if(!uid){localStorage.setItem('cantinho-pendente','1');return}
- clearTimeout(saveTimer);
- saveTimer=setTimeout(function(){
-  saveTimer=null;
-  var pendente=estadoPendenteNuvem;estadoPendenteNuvem=null;
-  executarFbSave(pendente);
- },800);
+ const p=window.cantinhoProfile();
+ if(!active(p.owner,p.epoch))return;
+ try{localStorage.setItem(p.pending,'1')}catch(e){}
+ queued={owner:p.owner,epoch:p.epoch,pending:p.pending,state:JSON.parse(JSON.stringify(state)),rev:++revision};
+ clearTimeout(saveTimer);saveTimer=setTimeout(()=>{saveTimer=null;const next=queued;queued=null;executarFbSave(next)},800);
 };
-/* Ao sair/esconder o app: dispara o salvar pendente na hora, sem
-   esperar os 800ms do debounce. */
 window.fbFlush=function(){
  if(saveTimer){clearTimeout(saveTimer);saveTimer=null}
- if(estadoPendenteNuvem){
-  var pendente=estadoPendenteNuvem;estadoPendenteNuvem=null;
-  executarFbSave(pendente);
- }
+ if(queued){const next=queued;queued=null;executarFbSave(next)}
 };
 window.fbSyncNow=async function(){
- if(!uid)return;
- var meuUid=uid;
+ const p=window.cantinhoProfile();
+ if(!active(p.owner,p.epoch))return;
  try{
-  var snap=await getDoc(doc(db,'users',meuUid,'cantinho','data'));
-  if(snap.exists()&&snap.data().state)window.applyCloudState(JSON.parse(snap.data().state));
-  else if(window.fbSave)window.fbSave(window.estadoNuvemAtual());
- }catch(e){localStorage.setItem('cantinho-pendente','1')}
+  const snap=await getDoc(doc(db,'users',p.owner,'cantinho','data'));
+  if(!active(p.owner,p.epoch))return;
+  if(snap.exists())window.applyCloudState(JSON.parse(snap.data().state),p.owner,p.epoch);
+  else if(localStorage.getItem(p.pending)==='1')window.fbSave(window.estadoNuvemAtual());
+ }catch(e){if(active(p.owner,p.epoch))window.avisarFalhaSalvar('Não foi possível consultar sua conta na nuvem. Os registros locais continuam separados.')}
 };
 window.fbIn=async function(){var e=document.getElementById('fbEmail').value.trim(),p=document.getElementById('fbPass').value;var m=document.getElementById('fbMsg');try{await signInWithEmailAndPassword(auth,e,p)}catch(err){m.textContent='E-mail ou senha incorretos.'}};
 window.fbReset=async function(){var e=document.getElementById('fbEmail').value.trim();var m=document.getElementById('fbMsg');if(!e){m.textContent='Escreva seu e-mail primeiro.';return}try{await sendPasswordResetEmail(auth,e);m.textContent='Enviamos um link para redefinir a senha.'}catch(err){m.textContent='Não foi possível enviar agora.'}};
 window.fbOut=function(){signOut(auth)};
 window.fbRender=function(){var box=document.getElementById('fbBox');if(!box)return;
- if(userEmail){box.innerHTML='<p>✅ Entrada feita como <b>'+userEmail+'</b>. Suas coisas salvam na nuvem.</p><button class="s" onclick="fbOut()">Sair</button>'}
+ if(userEmail){box.innerHTML='<p>✅ Entrada feita como <b>'+esc(userEmail)+'</b>. Suas coisas salvam na nuvem.</p><button class="s" onclick="fbOut()">Sair</button>'}
  else{box.innerHTML='<input id="fbEmail" type="email" placeholder="Seu e-mail"><input id="fbPass" type="password" placeholder="Sua senha"><div class="row"><button onclick="fbIn()">Entrar</button><button class="ghost" onclick="fbReset()">Esqueci a senha</button></div><p class="mu" id="fbMsg"></p>'}};
 onAuthStateChanged(auth,async function(user){
- uid=user?user.uid:null;userEmail=user?user.email:null;window.fbRender();if(window.Cycle)Cycle.auth(uid);
+ const next=user?user.uid:null;
+ if(next!==uid){clearTimeout(saveTimer);saveTimer=null;queued=null;revision++;uid=next;userEmail=user?user.email:null;if(window.Cycle)Cycle.auth(uid);switchProfile(uid)}else userEmail=user?user.email:null;
+ if(window.Cycle)Cycle.auth(uid);window.fbRender();
  if(user)window.fbSyncNow();
 });
 </script>
